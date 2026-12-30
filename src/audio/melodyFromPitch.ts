@@ -47,9 +47,3 @@ export function melodyFromPitchFrames(frames: PitchFrame[]): NoteEvent[] {
 
   return notes;
 }
-
-export function mergeKeyboardNotes(notes: NoteEvent[]): NoteEvent[] {
-  if (notes.length === 0) return [];
-  const sorted = [...notes].sort((a, b) => a.startSec - b.startSec);
-  return sorted;
-}
