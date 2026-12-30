@@ -1,15 +1,29 @@
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { I18nProvider } from './i18n/I18nProvider';
 import { CreateScreen } from './screens/CreateScreen';
+import { ThemeProvider, useTheme } from './theme/ThemeProvider';
+
+function AppBody() {
+  const { colors, statusBarStyle } = useTheme();
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
+      <CreateScreen />
+      <StatusBar style={statusBarStyle} />
+    </SafeAreaView>
+  );
+}
 
 export default function App() {
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
-        <CreateScreen />
-        <StatusBar style="light" />
-      </SafeAreaView>
+      <ThemeProvider>
+        <I18nProvider>
+          <AppBody />
+        </I18nProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

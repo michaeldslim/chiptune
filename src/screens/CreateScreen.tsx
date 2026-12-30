@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,9 +16,10 @@ import { HumRecorder } from '../components/HumRecorder';
 import { MelodyEditor } from '../components/MelodyEditor';
 import { MsxDemoCard } from '../components/MsxDemoCard';
 import { PresetPicker } from '../components/PresetPicker';
+import { PreviewVolumeBar } from '../components/PreviewVolumeBar';
 import { ProgressionAccordion } from '../components/ProgressionAccordion';
 import type { ChiptunePresetId, ChordEvent, NoteEvent } from '../audio/types';
-import { playUriLoop, stopPlayback } from '../audio/playback';
+import { playUriLoop, setPlaybackVolume, stopPlayback } from '../audio/playback';
 import { useHumCapture } from '../hooks/useHumCapture';
 import {
   LOOP_DURATION_SEC,
@@ -27,32 +29,79 @@ import {
   saveWavToLibrary,
   shareWav,
 } from '../export/exportLoop';
+import { AppError } from '../i18n/AppError';
+import { useI18n } from '../i18n/I18nProvider';
+import type { TranslationKey } from '../i18n/locales/ko';
 import { CHIP_PRESETS } from '../presets/chiptunePresets';
-import { colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeProvider';
+import type { ThemeColors } from '../theme/themes';
+import { useThemedStyles } from '../theme/useThemedStyles';
+import { SettingsScreen } from './SettingsScreen';
 
 type InputMode = 'hum' | 'chords';
 
 const MIN_OCTAVE = -2;
 const MAX_OCTAVE = 2;
+const DEFAULT_PREVIEW_VOLUME = 0.6;
+
+type StatusMessage = {
+  key: TranslationKey;
+  params?: Record<string, string | number>;
+};
 
 export function CreateScreen() {
+  const { t } = useI18n();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [mode, setMode] = useState<InputMode>('hum');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [preset, setPreset] = useState<ChiptunePresetId>('scc');
   const [bpm, setBpm] = useState(120);
   const [octave, setOctave] = useState(0);
   const [melody, setMelody] = useState<NoteEvent[]>([]);
   const [chords, setChords] = useState<ChordEvent[]>([]);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<StatusMessage | null>(null);
   const [chordsVisible, setChordsVisible] = useState(true);
   const [playingDemo, setPlayingDemo] = useState<'psg' | 'scc' | null>(null);
+  const [previewVolume, setPreviewVolume] = useState(DEFAULT_PREVIEW_VOLUME);
   const renderCacheRef = useRef(new Map<string, string>());
 
-  const { startHum, stopHum, liveMidi, isCapturing, error } = useHumCapture();
+  const { startHum, stopHum, liveMidi, isCapturing, error: captureError } = useHumCapture();
+  const captureErrorMessage = captureError
+    ? t(`errors.${captureError}` as TranslationKey)
+    : null;
+
+  const statusText = statusMsg ? t(statusMsg.key, statusMsg.params) : null;
+
+  const clearStatus = useCallback(() => setStatusMsg(null), []);
+
+  const showStatus = useCallback(
+    (key: TranslationKey, params?: Record<string, string | number>) => {
+      setStatusMsg(params ? { key, params } : { key });
+    },
+    [],
+  );
+
+  const showError = useCallback((e: unknown) => {
+    if (e instanceof AppError) {
+      setStatusMsg({ key: `errors.${e.code}` as TranslationKey });
+    } else {
+      setStatusMsg({ key: 'errors.generic' });
+    }
+  }, []);
 
   const player = useAudioPlayer(null);
   const playerStatus = useAudioPlayerStatus(player);
   const isPlaying = playerStatus.playing;
+
+  const onPreviewVolumeChange = useCallback(
+    (value: number) => {
+      setPreviewVolume(value);
+      setPlaybackVolume(player, value);
+    },
+    [player],
+  );
 
   const noteCount = melody.length;
   const hasChords = chords.length > 0;
@@ -63,8 +112,8 @@ export function CreateScreen() {
   const stopPreview = useCallback(() => {
     stopPlayback(player);
     setPlayingDemo(null);
-    setStatus('프리뷰 정지');
-  }, [player]);
+    showStatus('status.previewStopped');
+  }, [player, showStatus]);
 
   const cacheKey = (
     notes: NoteEvent[],
@@ -98,23 +147,26 @@ export function CreateScreen() {
       targetOctave: number = octave,
     ) => {
       if (targetMelody.length === 0) {
-        setStatus('먼저 흥얼거리거나 코드를 입력해 주세요');
+        showStatus('status.needInput');
         return;
       }
       setBusy(true);
-      setStatus(null);
+      clearStatus();
       try {
         const uri = await renderCached(targetMelody, bpm, presetId, targetOctave);
-        await playUriLoop(player, uri);
+        await playUriLoop(player, uri, previewVolume);
         setPlayingDemo(null);
-        setStatus(`${CHIP_PRESETS[presetId].label} 버전 · ${LOOP_DURATION_SEC}초 루프 재생 중`);
+        showStatus('status.playingLoop', {
+          preset: CHIP_PRESETS[presetId].label,
+          sec: LOOP_DURATION_SEC,
+        });
       } catch (e) {
-        setStatus(e instanceof Error ? e.message : '렌더 실패');
+        showError(e);
       } finally {
         setBusy(false);
       }
     },
-    [bpm, octave, player, renderCached],
+    [bpm, octave, player, previewVolume, renderCached, showStatus, clearStatus, showError],
   );
 
   const playChords = useCallback(
@@ -124,11 +176,11 @@ export function CreateScreen() {
       targetOctave: number = octave,
     ) => {
       if (targetChords.length === 0) {
-        setStatus('코드를 하나 이상 눌러 주세요');
+        showStatus('status.needChord');
         return;
       }
       setBusy(true);
-      setStatus(null);
+      clearStatus();
       try {
         const key = `chords|${presetId}|${bpm}|${targetOctave}|${targetChords.map((c) => c.id).join(',')}`;
         let uri = renderCacheRef.current.get(key);
@@ -136,16 +188,19 @@ export function CreateScreen() {
           uri = (await renderChordLoopWav(targetChords, bpm, presetId, targetOctave)).uri;
           renderCacheRef.current.set(key, uri);
         }
-        await playUriLoop(player, uri);
+        await playUriLoop(player, uri, previewVolume);
         setPlayingDemo(null);
-        setStatus(`${CHIP_PRESETS[presetId].label} · 코드 진행 · ${LOOP_DURATION_SEC}초 루프 재생 중`);
+        showStatus('status.playingChords', {
+          preset: CHIP_PRESETS[presetId].label,
+          sec: LOOP_DURATION_SEC,
+        });
       } catch (e) {
-        setStatus(e instanceof Error ? e.message : '렌더 실패');
+        showError(e);
       } finally {
         setBusy(false);
       }
     },
-    [bpm, octave, player],
+    [bpm, octave, player, previewVolume, showStatus, clearStatus, showError],
   );
 
   const bumpOctave = useCallback(
@@ -178,7 +233,7 @@ export function CreateScreen() {
         return;
       }
       setBusy(true);
-      setStatus(null);
+      clearStatus();
       try {
         const key = `msx-demo|${demoId}`;
         let uri = renderCacheRef.current.get(key);
@@ -186,18 +241,20 @@ export function CreateScreen() {
           uri = (await renderMsxDemoWav(demoId)).uri;
           renderCacheRef.current.set(key, uri);
         }
-        await playUriLoop(player, uri);
+        await playUriLoop(player, uri, previewVolume);
         setPlayingDemo(demoId);
         setPreset(demoId === 'scc' ? 'scc' : 'msx');
-        setStatus(`${demoId === 'scc' ? 'MSX SCC' : 'MSX PSG'} · 오리지널 데모 재생 중`);
+        showStatus('msxDemo.playing', {
+          engine: demoId === 'scc' ? 'MSX SCC' : 'MSX PSG',
+        });
       } catch (e) {
         setPlayingDemo(null);
-        setStatus(e instanceof Error ? e.message : '데모 렌더 실패');
+        showError(e);
       } finally {
         setBusy(false);
       }
     },
-    [isPlaying, playingDemo, stopPreview, player],
+    [isPlaying, playingDemo, stopPreview, player, previewVolume, showStatus, clearStatus, showError],
   );
 
   const onPresetPress = useCallback(
@@ -205,19 +262,19 @@ export function CreateScreen() {
       setPreset(id);
       if (mode === 'chords') {
         if (chords.length === 0) {
-          setStatus(`${CHIP_PRESETS[id].label} 선택됨 — 먼저 코드를 눌러 주세요`);
+          showStatus('status.presetNeedChord', { preset: CHIP_PRESETS[id].label });
           return;
         }
         void playChords(chords, id);
         return;
       }
       if (melody.length === 0) {
-        setStatus(`${CHIP_PRESETS[id].label} 선택됨 — 먼저 멜로디를 만들어 주세요`);
+        showStatus('status.presetNeedMelody', { preset: CHIP_PRESETS[id].label });
         return;
       }
       void playMelody(melody, id);
     },
-    [melody, chords, mode, playMelody, playChords],
+    [melody, chords, mode, playMelody, playChords, showStatus],
   );
 
   const onHumFinished = useCallback(
@@ -227,39 +284,37 @@ export function CreateScreen() {
       if (notes.length > 0) {
         await playMelody(notes, preset);
       } else {
-        setStatus('음정을 잡지 못했어요. 조금 더 크게 단음으로 흥얼해 보세요.');
+        showStatus('status.pitchFailed');
       }
     },
-    [playMelody, preset],
+    [playMelody, preset, showStatus],
   );
 
   const runExport = useCallback(
     async (action: 'share' | 'save') => {
       if (mode === 'chords' ? chords.length === 0 : melody.length === 0) {
-        setStatus(mode === 'chords' ? '내보낼 코드가 없습니다' : '내보낼 멜로디가 없습니다');
+        showStatus(
+          mode === 'chords' ? 'status.nothingToExportChords' : 'status.nothingToExportMelody',
+        );
         return;
       }
       setBusy(true);
-      setStatus(null);
+      clearStatus();
       try {
         const uri =
           mode === 'chords'
             ? (await renderChordLoopWav(chords, bpm, preset, octave)).uri
             : await renderCached(melody, bpm, preset, octave);
-        if (action === 'share') await shareWav(uri);
+        if (action === 'share') await shareWav(uri, t('export.dialogTitle'));
         else await saveWavToLibrary(uri);
-        setStatus(
-          action === 'share'
-            ? '공유 시트를 열었습니다'
-            : '앨범에 저장했습니다',
-        );
+        showStatus(action === 'share' ? 'status.shared' : 'status.saved');
       } catch (e) {
-        setStatus(e instanceof Error ? e.message : '내보내기 실패');
+        showError(e);
       } finally {
         setBusy(false);
       }
     },
-    [melody, chords, mode, bpm, preset, octave, renderCached],
+    [melody, chords, mode, bpm, preset, octave, renderCached, t, showStatus, clearStatus, showError],
   );
 
   const updateMelody = useCallback(
@@ -268,10 +323,10 @@ export function CreateScreen() {
       renderCacheRef.current.clear();
       setMelody(next);
       if (next.length === 0) {
-        setStatus('멜로디를 지웠습니다');
+        showStatus('status.melodyCleared');
       }
     },
-    [isPlaying, stopPreview],
+    [isPlaying, stopPreview, showStatus],
   );
 
   const updateChords = useCallback(
@@ -279,10 +334,10 @@ export function CreateScreen() {
       if (isPlaying) stopPreview();
       renderCacheRef.current.clear();
       setChords(next);
-      if (next.length === 0) setStatus(null);
-      else setStatus(`코드 ${next.length}개 — ▶ 프리뷰로 칩튠 확인`);
+      if (next.length === 0) clearStatus();
+      else showStatus('status.chordsPreview', { count: next.length });
     },
-    [isPlaying, stopPreview],
+    [isPlaying, stopPreview, showStatus, clearStatus],
   );
 
   const modeTabs = useMemo(
@@ -292,7 +347,9 @@ export function CreateScreen() {
           style={[styles.tab, mode === 'hum' && styles.tabActive]}
           onPress={() => setMode('hum')}
         >
-          <Text style={[styles.tabText, mode === 'hum' && styles.tabTextActive]}>흥얼 ★</Text>
+          <Text style={[styles.tabText, mode === 'hum' && styles.tabTextActive]}>
+            {t('create.tabHum')}
+          </Text>
         </Pressable>
         <Pressable
           style={[styles.tab, mode === 'chords' && styles.tabActive]}
@@ -304,17 +361,31 @@ export function CreateScreen() {
             }
           }}
         >
-          <Text style={[styles.tabText, mode === 'chords' && styles.tabTextActive]}>코드</Text>
+          <Text style={[styles.tabText, mode === 'chords' && styles.tabTextActive]}>
+            {t('create.tabChords')}
+          </Text>
         </Pressable>
       </View>
     ),
-    [mode],
+    [mode, t, styles],
   );
 
   return (
+    <>
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-      <Text style={styles.brand}>Chiptune Hum</Text>
-      <Text style={styles.tagline}>흥얼 또는 코드 → 8비트 10초 BGM (숏폼용)</Text>
+      <View style={styles.brandRow}>
+        <View style={styles.brandCol}>
+          <Text style={styles.brand}>Chiptune Hum</Text>
+          <Text style={styles.tagline}>{t('create.tagline')}</Text>
+        </View>
+        <Pressable
+          style={styles.settingsBtn}
+          onPress={() => setSettingsOpen(true)}
+          accessibilityLabel={t('create.settingsA11y')}
+        >
+          <Text style={styles.settingsIcon}>⚙</Text>
+        </Pressable>
+      </View>
 
       {modeTabs}
       <PresetPicker value={preset} onChange={onPresetPress} disabled={busy || isCapturing} />
@@ -325,7 +396,9 @@ export function CreateScreen() {
       />
 
       <View style={styles.ctrlRow}>
-        <Text style={styles.ctrlLabel}>BPM {bpm}</Text>
+        <Text style={styles.ctrlLabel}>
+          {t('common.bpm')} {bpm}
+        </Text>
         <View style={styles.ctrlBtns}>
           <Pressable style={styles.ctrlBtn} onPress={() => bumpBpm(-5)}>
             <Text style={styles.ctrlBtnText}>−</Text>
@@ -339,9 +412,9 @@ export function CreateScreen() {
       <View style={styles.ctrlRow}>
         <View>
           <Text style={styles.ctrlLabel}>
-            옥타브 {octave > 0 ? `+${octave}` : octave}
+            {t('common.octave')} {octave > 0 ? `+${octave}` : octave}
           </Text>
-          <Text style={styles.ctrlHint}>리드 음역을 옥타브 단위로 올리고 내립니다</Text>
+          <Text style={styles.ctrlHint}>{t('create.octaveHint')}</Text>
         </View>
         <View style={styles.ctrlBtns}>
           <Pressable
@@ -389,7 +462,7 @@ export function CreateScreen() {
         </>
       ) : (
         <Pressable style={styles.hiddenPad} onPress={() => setChordsVisible(true)}>
-          <Text style={styles.hiddenPadText}>코드 패드가 숨겨져 있습니다 · 탭해서 다시 보기</Text>
+          <Text style={styles.hiddenPadText}>{t('create.chordPadHidden')}</Text>
         </Pressable>
       )}
 
@@ -399,9 +472,9 @@ export function CreateScreen() {
         <ChordEditor chords={chords} onChange={updateChords} />
       )}
 
-      {(error || status) && (
-        <Text style={[styles.status, error && styles.statusError]}>
-          {error ?? status}
+      {(captureErrorMessage || statusText) && (
+        <Text style={[styles.status, captureErrorMessage && styles.statusError]}>
+          {captureErrorMessage ?? statusText}
         </Text>
       )}
 
@@ -412,31 +485,65 @@ export function CreateScreen() {
           disabled={busy || (!isPlaying && !canPreview)}
         >
           {busy ? (
-            <ActivityIndicator color={colors.bg} />
+            <ActivityIndicator color={colors.onAccent} />
           ) : (
-            <Text style={styles.btnText}>{isPlaying ? '■ 정지' : '▶ 프리뷰'}</Text>
+            <Text style={styles.btnText} numberOfLines={1}>
+              {isPlaying ? t('common.stop') : t('common.preview')}
+            </Text>
           )}
         </Pressable>
         <Pressable style={styles.btnOutline} onPress={() => void runExport('share')} disabled={busy}>
-          <Text style={styles.btnOutlineText}>공유 (WAV)</Text>
+          <Text style={styles.btnOutlineText} numberOfLines={1}>
+            {t('common.shareWav')}
+          </Text>
         </Pressable>
         <Pressable style={styles.btnOutline} onPress={() => void runExport('save')} disabled={busy}>
-          <Text style={styles.btnOutlineText}>앨범 저장</Text>
+          <Text style={styles.btnOutlineText} numberOfLines={1}>
+            {t('common.saveAlbum')}
+          </Text>
         </Pressable>
       </View>
 
-      <Text style={styles.legal}>
-        앱에서 생성한 루프는 사용자 오리지널 BGM으로 편집 앱·숏폼에 사용할 수 있습니다.
-      </Text>
+      <PreviewVolumeBar value={previewVolume} onChange={onPreviewVolumeChange} />
+
+      <Text style={styles.legal}>{t('create.legal')}</Text>
     </ScrollView>
+
+    <Modal
+      visible={settingsOpen}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={() => setSettingsOpen(false)}
+    >
+      <SettingsScreen onClose={() => setSettingsOpen(false)} />
+    </Modal>
+    </>
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 20, paddingBottom: 48, gap: 14 },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  brandCol: { flex: 1 },
   brand: { color: colors.accent, fontSize: 26, fontWeight: '900', letterSpacing: 0.5 },
-  tagline: { color: colors.textDim, marginBottom: 4 },
+  tagline: { color: colors.textDim, marginTop: 4 },
+  settingsBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  settingsIcon: { color: colors.accent, fontSize: 22 },
   tabs: { flexDirection: 'row', gap: 8, marginTop: 4 },
   tab: {
     flex: 1,
@@ -445,7 +552,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     alignItems: 'center',
   },
-  tabActive: { backgroundColor: '#142338', borderWidth: 1, borderColor: colors.accent },
+  tabActive: { backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.accent },
   tabText: { color: colors.textDim, fontWeight: '600' },
   tabTextActive: { color: colors.accent },
   ctrlRow: {
@@ -478,24 +585,29 @@ const styles = StyleSheet.create({
   hiddenPadText: { color: colors.textDim, fontSize: 13 },
   status: { color: colors.warn, fontSize: 13 },
   statusError: { color: colors.danger },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  actions: { flexDirection: 'row', gap: 6, marginTop: 8 },
   btn: {
+    flex: 1,
     backgroundColor: colors.accent,
-    borderRadius: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    minWidth: 100,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  btnText: { color: colors.bg, fontWeight: '800' },
+  btnText: { color: colors.onAccent, fontWeight: '800', fontSize: 13 },
   btnStop: { backgroundColor: colors.danger },
   btnOutline: {
-    borderRadius: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    flex: 1,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
     borderWidth: 1,
     borderColor: colors.accentMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  btnOutlineText: { color: colors.accent, fontWeight: '700' },
+  btnOutlineText: { color: colors.accent, fontWeight: '700', fontSize: 13 },
   legal: { color: colors.textDim, fontSize: 11, lineHeight: 16, marginTop: 8 },
-});
+  });
+}
