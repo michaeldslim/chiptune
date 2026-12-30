@@ -2,7 +2,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { chordById } from '../audio/chords';
 import type { ChordEvent } from '../audio/types';
-import { colors } from '../theme/colors';
+import { useI18n } from '../i18n/I18nProvider';
+import type { ThemeColors } from '../theme/themes';
+import { useThemedStyles } from '../theme/useThemedStyles';
 
 type Props = {
   chords: ChordEvent[];
@@ -10,6 +12,8 @@ type Props = {
 };
 
 export function ChordEditor({ chords, onChange }: Props) {
+  const { t } = useI18n();
+  const styles = useThemedStyles(createStyles);
   if (chords.length === 0) return null;
 
   const removeAt = (index: number) => {
@@ -19,13 +23,13 @@ export function ChordEditor({ chords, onChange }: Props) {
   return (
     <View style={styles.wrap}>
       <View style={styles.head}>
-        <Text style={styles.title}>코드 진행 ({chords.length})</Text>
+        <Text style={styles.title}>{t('chords.progressionTitle', { count: chords.length })}</Text>
         <View style={styles.headActions}>
           <Pressable onPress={() => onChange(chords.slice(0, -1))} hitSlop={8}>
-            <Text style={styles.link}>마지막 취소</Text>
+            <Text style={styles.link}>{t('chords.undoLast')}</Text>
           </Pressable>
           <Pressable onPress={() => onChange([])} hitSlop={8}>
-            <Text style={styles.linkDanger}>전부 지우기</Text>
+            <Text style={styles.linkDanger}>{t('chords.clearAll')}</Text>
           </Pressable>
         </View>
       </View>
@@ -39,37 +43,39 @@ export function ChordEditor({ chords, onChange }: Props) {
           ))}
         </View>
       </ScrollView>
-      <Text style={styles.hint}>칩을 누르면 해당 코드만 삭제됩니다</Text>
+      <Text style={styles.hint}>{t('chords.chipHint')}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: {
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-  },
-  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { color: colors.text, fontWeight: '700', fontSize: 14 },
-  headActions: { flexDirection: 'row', gap: 12 },
-  link: { color: colors.accent, fontSize: 12, fontWeight: '600' },
-  linkDanger: { color: colors.danger, fontSize: 12, fontWeight: '600' },
-  scroll: { maxHeight: 44 },
-  chips: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.bg,
-    borderRadius: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: colors.accentMuted,
-  },
-  chipText: { color: colors.text, fontWeight: '700', fontSize: 13 },
-  chipX: { color: colors.textDim, fontSize: 16, lineHeight: 16 },
-  hint: { color: colors.textDim, fontSize: 11 },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    wrap: {
+      backgroundColor: colors.card,
+      borderRadius: 12,
+      padding: 12,
+      gap: 8,
+    },
+    head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    title: { color: colors.text, fontWeight: '700', fontSize: 14 },
+    headActions: { flexDirection: 'row', gap: 12 },
+    link: { color: colors.accent, fontSize: 12, fontWeight: '600' },
+    linkDanger: { color: colors.danger, fontSize: 12, fontWeight: '600' },
+    scroll: { maxHeight: 44 },
+    chips: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.bg,
+      borderRadius: 8,
+      paddingVertical: 6,
+      paddingHorizontal: 10,
+      borderWidth: 1,
+      borderColor: colors.accentMuted,
+    },
+    chipText: { color: colors.text, fontWeight: '700', fontSize: 13 },
+    chipX: { color: colors.textDim, fontSize: 16, lineHeight: 16 },
+    hint: { color: colors.textDim, fontSize: 11 },
+  });
+}

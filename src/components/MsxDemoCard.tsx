@@ -1,7 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { MSX_DEMOS } from '../audio/originalMsxDemo';
-import { colors } from '../theme/colors';
+import { useI18n } from '../i18n/I18nProvider';
+import type { ThemeColors } from '../theme/themes';
+import { useThemedStyles } from '../theme/useThemedStyles';
 
 type Props = {
   playingId: 'psg' | 'scc' | null;
@@ -10,10 +12,13 @@ type Props = {
 };
 
 export function MsxDemoCard({ playingId, busy, onPlay }: Props) {
+  const { t } = useI18n();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.wrap}>
-      <Text style={styles.title}>MSX 오리지널 데모</Text>
-      <Text style={styles.hint}>게임 원곡이 아닌, 이 앱에서 만든 루프입니다</Text>
+      <Text style={styles.title}>{t('msxDemo.title')}</Text>
+      <Text style={styles.hint}>{t('msxDemo.hint')}</Text>
       {MSX_DEMOS.map((demo) => {
         const playing = playingId === demo.id;
         return (
@@ -27,7 +32,9 @@ export function MsxDemoCard({ playingId, busy, onPlay }: Props) {
               onPress={() => onPlay(demo.id)}
               disabled={busy}
             >
-              <Text style={styles.btnText}>{playing ? '■ 정지' : '▶ 듣기'}</Text>
+              <Text style={styles.btnText}>
+                {playing ? t('common.stop') : t('common.listen')}
+              </Text>
             </Pressable>
           </View>
         );
@@ -36,35 +43,27 @@ export function MsxDemoCard({ playingId, busy, onPlay }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: {
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-  },
-  title: { color: colors.text, fontWeight: '700' },
-  hint: { color: colors.textDim, fontSize: 11 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.bg,
-    borderRadius: 10,
-    padding: 10,
-    gap: 8,
-  },
-  copy: { flex: 1 },
-  demoTitle: { color: colors.text, fontWeight: '700' },
-  sub: { color: colors.textDim, fontSize: 11, marginTop: 2 },
-  btn: {
-    backgroundColor: colors.accent,
-    borderRadius: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    minWidth: 76,
-    alignItems: 'center',
-  },
-  btnStop: { backgroundColor: colors.danger },
-  btnText: { color: colors.bg, fontWeight: '800', fontSize: 12 },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    wrap: {
+      backgroundColor: colors.card,
+      borderRadius: 12,
+      padding: 12,
+      gap: 10,
+    },
+    title: { color: colors.text, fontWeight: '700' },
+    hint: { color: colors.textDim, fontSize: 11 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    copy: { flex: 1 },
+    demoTitle: { color: colors.text, fontWeight: '700' },
+    sub: { color: colors.textDim, fontSize: 11, marginTop: 2 },
+    btn: {
+      backgroundColor: colors.accent,
+      borderRadius: 8,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+    },
+    btnStop: { backgroundColor: colors.danger },
+    btnText: { color: colors.onAccent, fontWeight: '800', fontSize: 12 },
+  });
+}
