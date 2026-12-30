@@ -5,6 +5,7 @@ import type { ChordEvent } from '../audio/types';
 import { useI18n } from '../i18n/I18nProvider';
 import type { ThemeColors } from '../theme/themes';
 import { useThemedStyles } from '../theme/useThemedStyles';
+import { hapticTap } from '../utils/haptics';
 
 type Props = {
   chords: ChordEvent[];
@@ -17,6 +18,7 @@ export function ChordEditor({ chords, onChange }: Props) {
   if (chords.length === 0) return null;
 
   const removeAt = (index: number) => {
+    hapticTap();
     onChange(chords.filter((_, i) => i !== index));
   };
 
@@ -25,10 +27,22 @@ export function ChordEditor({ chords, onChange }: Props) {
       <View style={styles.head}>
         <Text style={styles.title}>{t('chords.progressionTitle', { count: chords.length })}</Text>
         <View style={styles.headActions}>
-          <Pressable onPress={() => onChange(chords.slice(0, -1))} hitSlop={8}>
+          <Pressable
+            onPress={() => {
+              hapticTap();
+              onChange(chords.slice(0, -1));
+            }}
+            hitSlop={8}
+          >
             <Text style={styles.link}>{t('chords.undoLast')}</Text>
           </Pressable>
-          <Pressable onPress={() => onChange([])} hitSlop={8}>
+          <Pressable
+            onPress={() => {
+              hapticTap();
+              onChange([]);
+            }}
+            hitSlop={8}
+          >
             <Text style={styles.linkDanger}>{t('chords.clearAll')}</Text>
           </Pressable>
         </View>

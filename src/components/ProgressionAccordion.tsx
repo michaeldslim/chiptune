@@ -7,6 +7,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import { progressionTitleKey } from '../i18n/progressionTitleKey';
 import type { ThemeColors } from '../theme/themes';
 import { useThemedStyles } from '../theme/useThemedStyles';
+import { hapticTap } from '../utils/haptics';
 
 type Props = {
   onPick: (chords: ChordEvent[]) => void;
@@ -60,7 +61,10 @@ export function ProgressionAccordion({ onPick }: Props) {
                   </View>
                   <Pressable
                     style={styles.apply}
-                    onPress={() => onPick(progressionToEvents(item.chordIds))}
+                    onPress={() => {
+                      hapticTap();
+                      onPick(progressionToEvents(item.chordIds));
+                    }}
                   >
                     <Text style={styles.applyText}>{t('progression.apply')}</Text>
                   </Pressable>
