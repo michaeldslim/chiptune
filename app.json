@@ -1,25 +1,54 @@
 {
   "expo": {
-    "name": "chiptune",
+    "name": "Chiptune Hum",
     "slug": "chiptune",
-    "version": "1.0.0",
+    "version": "1.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0d1b2a",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ],
+      "package": "com.mike008.chiptune"
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-audio",
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "완성된 칩튠 루프를 기기에 저장합니다.",
+          "savePhotosPermission": "완성된 칩튠 루프를 기기에 저장합니다.",
+          "isAudioPermissionEnabled": true
+        }
+      ]
+    ],
+    "updates": {
+      "url": "https://u.expo.dev/a2678984-b1c0-448b-928a-c610cf94af16"
+    },
+    "runtimeVersion": "1.5.0",
+    "extra": {
+      "eas": {
+        "projectId": "a2678984-b1c0-448b-928a-c610cf94af16"
+      }
+    },
+    "owner": "mike008"
   }
 }
