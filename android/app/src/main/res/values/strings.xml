@@ -1,4 +1,4 @@
 <resources>
   <string name="app_name">Chiptune Hum</string>
-  <string name="expo_runtime_version" translatable="false">1.5.0</string>
+  <string name="expo_runtime_version" translatable="false">1.6.0</string>
 </resources>

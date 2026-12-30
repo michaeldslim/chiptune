@@ -2,7 +2,7 @@
   "expo": {
     "name": "Chiptune Hum",
     "slug": "chiptune",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -44,7 +44,7 @@
     "updates": {
       "url": "https://u.expo.dev/a2678984-b1c0-448b-928a-c610cf94af16"
     },
-    "runtimeVersion": "1.5.0",
+    "runtimeVersion": "1.6.0",
     "extra": {
       "eas": {
         "projectId": "a2678984-b1c0-448b-928a-c610cf94af16"

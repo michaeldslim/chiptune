@@ -3,7 +3,6 @@
 흥얼거리거나 코드를 찍으면 **10초짜리 8비트 칩튠 루프**를 만들어 주는 Expo / React Native 앱입니다. 숏폼용 BGM을 빠르게 뽑는 용도로 만들었습니다.
 
 - 앱 이름: Chiptune Hum
-- 버전: **1.5.0**
 - Android 패키지: `com.mike008.chiptune`
 - Expo SDK 58
 
