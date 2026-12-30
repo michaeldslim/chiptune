@@ -5,6 +5,7 @@ import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import { buildChiptuneLoop, buildChiptuneLoopFromChords } from '../audio/buildLoop';
 import { renderMsxDemoPcm } from '../audio/originalMsxDemo';
 import { floatTo16BitPcm, encodeWav } from '../audio/wav';
+import { AppError } from '../i18n/AppError';
 import type { ChiptunePresetId, ChordEvent, NoteEvent } from '../audio/types';
 
 export const LOOP_DURATION_SEC = 10;
@@ -58,19 +59,19 @@ async function writeWavFile(pcm: Float32Array, name: string): Promise<ExportResu
   return { uri: file.uri, bytes: wav.byteLength };
 }
 
-export async function shareWav(uri: string): Promise<void> {
+export async function shareWav(uri: string, dialogTitle: string): Promise<void> {
   const can = await Sharing.isAvailableAsync();
-  if (!can) throw new Error('Sharing is not available on this device');
+  if (!can) throw new AppError('sharing_unavailable');
   await Sharing.shareAsync(uri, {
     mimeType: 'audio/wav',
-    dialogTitle: '10초 칩튠 루프 내보내기',
+    dialogTitle,
   });
 }
 
 export async function saveWavToLibrary(uri: string): Promise<void> {
   const { status } = await requestPermissionsAsync(true);
   if (status !== 'granted') {
-    throw new Error('미디어 라이브러리 권한이 필요합니다');
+    throw new AppError('media_permission');
   }
   await Asset.create(uri);
 }

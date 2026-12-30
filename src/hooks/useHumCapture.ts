@@ -8,6 +8,8 @@ import {
 
 import { detectPitchMidi, type PitchFrame } from '../audio/pitchYin';
 import { melodyFromPitchFrames } from '../audio/melodyFromPitch';
+import type { ErrorCode } from '../i18n/AppError';
+import { AppError } from '../i18n/AppError';
 import type { NoteEvent } from '../audio/types';
 
 const HOP = 2048;
@@ -18,7 +20,7 @@ export type HumCaptureState = {
   isCapturing: boolean;
   liveMidi: number | null;
   lastMelody: NoteEvent[];
-  error: string | null;
+  error: ErrorCode | null;
 };
 
 async function waitUntilStreaming(
@@ -30,7 +32,7 @@ async function waitUntilStreaming(
     if (isStreaming()) return;
     await new Promise((r) => setTimeout(r, 30));
   }
-  throw new Error('마이크 스트림을 시작하지 못했습니다');
+  throw new AppError('mic_stream_failed');
 }
 
 export function useHumCapture() {
@@ -41,7 +43,7 @@ export function useHumCapture() {
   const startPromiseRef = useRef<Promise<void> | null>(null);
   const [liveMidi, setLiveMidi] = useState<number | null>(null);
   const [lastMelody, setLastMelody] = useState<NoteEvent[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ErrorCode | null>(null);
 
   const onBuffer = useCallback((buffer: AudioStreamBuffer) => {
     sampleRateRef.current = buffer.sampleRate;
@@ -80,7 +82,7 @@ export function useHumCapture() {
 
   const prepareAudio = useCallback(async () => {
     const { granted } = await requestRecordingPermissionsAsync();
-    if (!granted) throw new Error('마이크 권한이 필요합니다');
+    if (!granted) throw new AppError('mic_permission');
     await setAudioModeAsync({
       allowsRecording: true,
       playsInSilentMode: true,
@@ -115,7 +117,7 @@ export function useHumCapture() {
       } catch {
         /* already stopped */
       }
-      setError(e instanceof Error ? e.message : '녹음을 시작할 수 없습니다');
+      setError(e instanceof AppError ? e.code : 'recording_start_failed');
     } finally {
       if (startPromiseRef.current === run) startPromiseRef.current = null;
     }
@@ -162,7 +164,7 @@ export function useHumCapture() {
       phaseRef.current = 'idle';
       return { melody, humWavUri: undefined };
     } catch (e) {
-      setError(e instanceof Error ? e.message : '분석에 실패했습니다');
+      setError(e instanceof AppError ? e.code : 'analysis_failed');
       try {
         stream.stop();
       } catch {

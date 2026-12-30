@@ -1,3 +1,5 @@
+import { AppError } from '../i18n/AppError';
+
 export type ChordQuality = 'maj' | 'min' | '7' | 'maj7' | 'min7';
 
 export type ChordDef = {
@@ -41,7 +43,6 @@ const BY_ID = new Map(POP_CHORDS.map((c) => [c.id, c]));
 
 export type ChordProgression = {
   id: string;
-  title: string;
   subtitle: string;
   chordIds: string[];
 };
@@ -49,37 +50,31 @@ export type ChordProgression = {
 export const POP_PROGRESSIONS: ChordProgression[] = [
   {
     id: 'canon',
-    title: '캐논 in C',
     subtitle: 'C – G – Am – Em – F – C – F – G',
     chordIds: ['C', 'G', 'Am', 'Em', 'F', 'C', 'F', 'G'],
   },
   {
     id: 'axis',
-    title: '팝 진행',
     subtitle: 'C – G – Am – F – C – G – F – G',
     chordIds: ['C', 'G', 'Am', 'F', 'C', 'G', 'F', 'G'],
   },
   {
     id: 'fifties',
-    title: '50s 진행',
     subtitle: 'C – Am – F – G – C – Am – Dm – G',
     chordIds: ['C', 'Am', 'F', 'G', 'C', 'Am', 'Dm', 'G'],
   },
   {
     id: 'sensitive',
-    title: '감성 진행',
     subtitle: 'Am – F – C – G – Am – F – Dm – E',
     chordIds: ['Am', 'F', 'C', 'G', 'Am', 'F', 'Dm', 'E'],
   },
   {
     id: 'royal',
-    title: '왕도 진행',
     subtitle: 'F – G – Em – Am – Dm – G – C – C',
     chordIds: ['F', 'G', 'Em', 'Am', 'Dm', 'G', 'C', 'C'],
   },
   {
     id: 'two-five',
-    title: '투 파이브 원',
     subtitle: 'Dm7 – G7 – Em7 – A7 – Dm7 – G7 – Cmaj7 – Cmaj7',
     chordIds: ['Dm7', 'G7', 'Em7', 'A7', 'Dm7', 'G7', 'Cmaj7', 'Cmaj7'],
   },
@@ -91,7 +86,7 @@ export function progressionToEvents(chordIds: string[]) {
 
 export function chordById(id: string): ChordDef {
   const chord = BY_ID.get(id);
-  if (!chord) throw new Error(`알 수 없는 코드: ${id}`);
+  if (!chord) throw new AppError('unknown_chord');
   return chord;
 }
 
