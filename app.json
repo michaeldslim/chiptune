@@ -38,7 +38,8 @@
           "savePhotosPermission": "완성된 칩튠 루프를 기기에 저장합니다.",
           "isAudioPermissionEnabled": true
         }
-      ]
+      ],
+      "expo-localization"
     ],
     "updates": {
       "url": "https://u.expo.dev/a2678984-b1c0-448b-928a-c610cf94af16"
