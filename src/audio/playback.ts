@@ -1,5 +1,7 @@
 import { setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 
+import { AppError } from '../i18n/AppError';
+
 /** Switch from mic capture to speaker playback (required on many Android devices). */
 export async function preparePlaybackMode(): Promise<void> {
   await setAudioModeAsync({
@@ -21,15 +23,24 @@ export async function waitForPlayerReady(
     if (isLoaded && duration > 0) return;
     await new Promise((r) => setTimeout(r, 50));
   }
-  throw new Error('오디오를 불러오지 못했습니다');
+  throw new AppError('audio_load_failed');
 }
 
-export async function playUriLoop(player: AudioPlayer, uri: string): Promise<void> {
+export function setPlaybackVolume(player: AudioPlayer, volume: number): void {
+  player.volume = Math.min(1, Math.max(0, volume));
+}
+
+export async function playUriLoop(
+  player: AudioPlayer,
+  uri: string,
+  volume = 1,
+): Promise<void> {
   await preparePlaybackMode();
   player.replace({ uri });
   player.loop = true;
   await waitForPlayerReady(player);
   player.seekTo(0);
+  setPlaybackVolume(player, volume);
   player.play();
 }
 
