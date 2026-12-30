@@ -1,0 +1,25 @@
+export type ErrorCode =
+  | 'generic'
+  | 'audio_load_failed'
+  | 'media_permission'
+  | 'sharing_unavailable'
+  | 'unknown_chord'
+  | 'no_melody_notes'
+  | 'no_chords'
+  | 'mic_stream_failed'
+  | 'mic_permission'
+  | 'recording_start_failed'
+  | 'analysis_failed'
+  | 'render_failed'
+  | 'demo_render_failed'
+  | 'export_failed';
+
+export class AppError extends Error {
+  readonly code: ErrorCode;
+
+  constructor(code: ErrorCode) {
+    super(code);
+    this.name = 'AppError';
+    this.code = code;
+  }
+}
