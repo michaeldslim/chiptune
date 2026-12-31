@@ -121,8 +121,8 @@ export function detectKey(melody: NoteEvent[], melodyOctave = 5): DetectedKey {
   for (let tonicPc = 0; tonicPc < 12; tonicPc++) {
     for (const mode of ['major', 'minor'] as Mode[]) {
       let score = keyFitScore(hist, tonicPc, mode);
-      if (tonicPc === firstPc) score += 0.14;
-      if (tonicPc === lastPc) score += 0.1;
+      if (tonicPc === firstPc) score += 0.06;
+      if (tonicPc === lastPc) score += 0.05;
       if (score > bestScore) {
         bestScore = score;
         best = { tonicPc, mode, tonicMidi: melodyOctave * 12 + tonicPc };
@@ -182,7 +182,7 @@ export function buildSongPlan(melody: NoteEvent[], bpm: number): SongPlan {
     features,
     leadCenter: leadCenterFor(features.register),
     seed,
-    swing: features.density > 2.2 ? 0 : 0.04 + rand() * 0.09,
+    swing: 0,
   };
 }
 
@@ -262,8 +262,8 @@ export function snapContour(
     }
 
     const leap = snapped - prevOut;
-    if (Math.abs(leap) > 9) {
-      snapped = nearestScaleMidi(prevOut + Math.sign(leap) * 7, key, minMidi, maxMidi);
+    if (Math.abs(leap) > 12) {
+      snapped = nearestScaleMidi(prevOut + Math.sign(leap) * 12, key, minMidi, maxMidi);
     }
 
     out.push({ ...n, midi: snapped });
@@ -281,9 +281,77 @@ function qualityForDegree(degree: number, mode: Mode): Mode {
   return table[degree] ?? 'major';
 }
 
+/** Keep bass in a range a phone speaker can actually play. */
+export function liftBassMidi(midi: number, minMidi = 40, maxMidi = 52): number {
+  let m = midi;
+  while (m < minMidi) m += 12;
+  while (m > maxMidi) m -= 12;
+  return m;
+}
+
 export function chordRootMidi(plan: SongPlan, barIndex: number, octave: number): number {
   const deg = plan.progression[barIndex % plan.progression.length];
   return octave * 12 + ((plan.key.tonicPc + deg) % 12);
+}
+
+function chordPitchClasses(degree: number, key: DetectedKey): number[] {
+  const root = (key.tonicPc + degree) % 12;
+  const third = qualityForDegree(degree, key.mode) === 'minor' ? 3 : 4;
+  return [root, (root + third) % 12, (root + 7) % 12];
+}
+
+/**
+ * Pick one diatonic chord per bar that the hummed notes actually sit on.
+ * Random stock progressions were a big part of the bass sounding unrelated.
+ */
+export function fitProgressionFromMelody(
+  melody: NoteEvent[],
+  key: DetectedKey,
+  bars: number,
+  barSec: number,
+): number[] {
+  const degrees = key.mode === 'minor' ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+  const out: number[] = [];
+  let prev = 0;
+
+  for (let bar = 0; bar < bars; bar++) {
+    const start = bar * barSec;
+    const end = start + barSec;
+    const notes = melody.filter((n) => n.startSec < end && n.startSec + n.durationSec > start);
+    if (notes.length === 0) {
+      out.push(prev);
+      continue;
+    }
+
+    let bestDeg = prev;
+    let bestScore = -1;
+    for (const deg of degrees) {
+      const tones = new Set(chordPitchClasses(deg, key));
+      const rootPc = (key.tonicPc + deg) % 12;
+      let score = 0;
+      for (const n of notes) {
+        const overlap =
+          Math.min(n.startSec + n.durationSec, end) - Math.max(n.startSec, start);
+        const dur = Math.max(0, overlap);
+        const pc = pitchClass(n.midi);
+        if (tones.has(pc)) score += dur;
+        if (pc === rootPc) score += dur * 0.45;
+        if (n.startSec >= start && n.startSec < start + barSec * 0.25 && tones.has(pc)) {
+          score += 0.2;
+        }
+      }
+      if (bar === 0 && deg === 0) score += 0.3;
+      if (bar === bars - 1 && (deg === 0 || deg === 7)) score += 0.18;
+      if (deg === prev) score += 0.1;
+      if (score > bestScore) {
+        bestScore = score;
+        bestDeg = deg;
+      }
+    }
+    prev = bestDeg;
+    out.push(bestDeg);
+  }
+  return out;
 }
 
 export function chordToneMidis(plan: SongPlan, barIndex: number, octave: number): number[] {
@@ -293,9 +361,3 @@ export function chordToneMidis(plan: SongPlan, barIndex: number, octave: number)
   return [root, root + third, root + 7];
 }
 
-export function tonicMidiNear(midi: number, key: DetectedKey): number {
-  let t = Math.round(midi / 12) * 12 + key.tonicPc;
-  if (t - midi > 6) t -= 12;
-  if (midi - t > 6) t += 12;
-  return t;
-}
