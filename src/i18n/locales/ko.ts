@@ -68,6 +68,8 @@ export const ko = {
   },
   msxDemo: {
     title: 'MSX 오리지널 데모',
+    cardOpenHint: '다시 누르면 숨깁니다',
+    cardClosedHint: '누르면 데모 목록이 보입니다',
     hint: '게임 원곡이 아닌, 이 앱에서 만든 루프입니다',
     playing: '{{engine}} · 오리지널 데모 재생 중',
   },

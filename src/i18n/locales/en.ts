@@ -69,6 +69,8 @@ export const en: Translations = {
   },
   msxDemo: {
     title: 'Original MSX demos',
+    cardOpenHint: 'Tap again to collapse',
+    cardClosedHint: 'Tap to show demos',
     hint: 'Not game rips — loops made in this app',
     playing: '{{engine}} · original demo playing',
   },

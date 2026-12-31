@@ -55,7 +55,7 @@ export function CreateScreen() {
   const styles = useThemedStyles(createStyles);
   const [mode, setMode] = useState<InputMode>('hum');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [preset, setPreset] = useState<ChiptunePresetId>('scc');
+  const [preset, setPreset] = useState<ChiptunePresetId>('piano');
   const [bpm, setBpm] = useState(120);
   const [octave, setOctave] = useState(0);
   const [melody, setMelody] = useState<NoteEvent[]>([]);

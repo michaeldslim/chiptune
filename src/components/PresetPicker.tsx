@@ -13,7 +13,7 @@ type Props = {
   disabled?: boolean;
 };
 
-const ORDER: ChiptunePresetId[] = ['scc', 'msx', 'arcade', 'piano'];
+const ORDER: ChiptunePresetId[] = ['piano', 'scc', 'msx', 'arcade'];
 const CHIP_WIDTH = 92;
 const CHIP_GAP = 6;
 const ITEM_LENGTH = CHIP_WIDTH + CHIP_GAP;
