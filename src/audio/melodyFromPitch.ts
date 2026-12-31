@@ -1,8 +1,9 @@
 import type { NoteEvent } from './types';
 import type { PitchFrame } from './pitchYin';
 
-const MIN_NOTE_SEC = 0.08;
-const PITCH_MERGE_SEMITONES = 1;
+const MIN_NOTE_SEC = 0.09;
+const PITCH_CHANGE_SEMITONES = 0.7;
+const GAP_SEC = 0.16;
 
 function medianMidi(midis: number[]): number {
   const sorted = [...midis].sort((a, b) => a - b);
@@ -22,7 +23,7 @@ export function melodyFromPitchFrames(frames: PitchFrame[]): NoteEvent[] {
     const dur = endSec - groupStart;
     if (dur >= MIN_NOTE_SEC && groupMidis.length > 0) {
       notes.push({
-        midi: medianMidi(groupMidis),
+        midi: Math.round(medianMidi(groupMidis)),
         startSec: groupStart,
         durationSec: dur,
       });
@@ -33,17 +34,18 @@ export function melodyFromPitchFrames(frames: PitchFrame[]): NoteEvent[] {
     const prev = voiced[i - 1];
     const cur = voiced[i];
     const gap = cur.timeSec - prev.timeSec;
-    const samePitch = Math.abs(cur.midi - medianMidi(groupMidis)) <= PITCH_MERGE_SEMITONES;
+    const samePitch =
+      Math.abs(cur.midi - medianMidi(groupMidis)) <= PITCH_CHANGE_SEMITONES;
 
-    if (gap > 0.18 || !samePitch) {
-      flush(prev.timeSec + 0.1);
+    if (gap > GAP_SEC || !samePitch) {
+      flush(prev.timeSec + Math.min(0.08, gap));
       groupStart = cur.timeSec;
       groupMidis = [cur.midi];
     } else {
       groupMidis.push(cur.midi);
     }
   }
-  flush(voiced[voiced.length - 1].timeSec + 0.15);
+  flush(voiced[voiced.length - 1].timeSec + 0.08);
 
   return notes;
 }
