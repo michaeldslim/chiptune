@@ -105,6 +105,7 @@ export const ko = {
     needChord: '코드를 하나 이상 눌러 주세요',
     presetNeedChord: '{{preset}} 선택됨 — 먼저 코드를 눌러 주세요',
     presetNeedMelody: '{{preset}} 선택됨 — 먼저 멜로디를 만들어 주세요',
+    analyzingHum: '흥얼을 분석하는 중…',
     pitchFailed: '음정을 잡지 못했어요. 조금 더 크게 단음으로 흥얼해 보세요.',
     nothingToExportChords: '내보낼 코드가 없습니다',
     nothingToExportMelody: '내보낼 멜로디가 없습니다',

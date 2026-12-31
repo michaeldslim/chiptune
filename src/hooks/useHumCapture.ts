@@ -6,13 +6,18 @@ import {
   type AudioStreamBuffer,
 } from 'expo-audio';
 
-import { detectPitchMidi, type PitchFrame } from '../audio/pitchYin';
+import {
+  detectPitchMidiFloat,
+  stabilizePitchFrames,
+  type PitchFrame,
+} from '../audio/pitchYin';
 import { melodyFromPitchFrames } from '../audio/melodyFromPitch';
 import type { ErrorCode } from '../i18n/AppError';
 import { AppError } from '../i18n/AppError';
 import type { NoteEvent } from '../audio/types';
 
-const HOP = 2048;
+const WINDOW = 2048;
+const LIVE_UI_MS = 80;
 
 type CapturePhase = 'idle' | 'starting' | 'recording' | 'stopping';
 
@@ -35,9 +40,24 @@ async function waitUntilStreaming(
   throw new AppError('mic_stream_failed');
 }
 
+function pushWindow(window: Float32Array, filled: number, mono: Float32Array): number {
+  if (mono.length >= WINDOW) {
+    window.set(mono.subarray(mono.length - WINDOW));
+    return WINDOW;
+  }
+  window.copyWithin(0, mono.length);
+  window.set(mono, WINDOW - mono.length);
+  return Math.min(WINDOW, filled + mono.length);
+}
+
 export function useHumCapture() {
   const framesRef = useRef<PitchFrame[]>([]);
   const pcmChunksRef = useRef<Float32Array[]>([]);
+  const windowRef = useRef(new Float32Array(WINDOW));
+  const filledRef = useRef(0);
+  const samplesRef = useRef(0);
+  const lastAnalyzeSampleRef = useRef(0);
+  const lastLiveUiRef = useRef(0);
   const sampleRateRef = useRef(48_000);
   const phaseRef = useRef<CapturePhase>('idle');
   const startPromiseRef = useRef<Promise<void> | null>(null);
@@ -46,6 +66,8 @@ export function useHumCapture() {
   const [error, setError] = useState<ErrorCode | null>(null);
 
   const onBuffer = useCallback((buffer: AudioStreamBuffer) => {
+    if (phaseRef.current !== 'recording' && phaseRef.current !== 'starting') return;
+
     sampleRateRef.current = buffer.sampleRate;
     const raw = new Float32Array(buffer.data);
     const mono =
@@ -60,16 +82,21 @@ export function useHumCapture() {
           })();
 
     pcmChunksRef.current.push(mono);
+    samplesRef.current += mono.length;
+    filledRef.current = pushWindow(windowRef.current, filledRef.current, mono);
 
-    if (mono.length >= HOP) {
-      const tail = mono.subarray(mono.length - HOP);
-      const midi = detectPitchMidi(tail, buffer.sampleRate);
-      const last = framesRef.current[framesRef.current.length - 1];
-      const timeSec = buffer.timestamp;
-      if (!last || Math.abs(last.timeSec - timeSec) > 0.02) {
-        framesRef.current.push({ timeSec, midi });
-      }
-      setLiveMidi(midi);
+    if (filledRef.current < WINDOW) return;
+    if (samplesRef.current - lastAnalyzeSampleRef.current < WINDOW) return;
+    lastAnalyzeSampleRef.current = samplesRef.current;
+
+    const midi = detectPitchMidiFloat(windowRef.current, buffer.sampleRate);
+    const timeSec = samplesRef.current / buffer.sampleRate;
+    framesRef.current.push({ timeSec, midi });
+
+    const now = Date.now();
+    if (now - lastLiveUiRef.current >= LIVE_UI_MS) {
+      lastLiveUiRef.current = now;
+      setLiveMidi(midi == null ? null : Math.round(midi));
     }
   }, []);
 
@@ -101,6 +128,10 @@ export function useHumCapture() {
       await prepareAudio();
       framesRef.current = [];
       pcmChunksRef.current = [];
+      windowRef.current.fill(0);
+      filledRef.current = 0;
+      samplesRef.current = 0;
+      lastAnalyzeSampleRef.current = 0;
       setLiveMidi(null);
       await stream.start();
       await waitUntilStreaming(() => stream.isStreaming);
@@ -123,21 +154,28 @@ export function useHumCapture() {
     }
   }, [prepareAudio, stream]);
 
-  const analyzeCapture = useCallback(async (): Promise<NoteEvent[]> => {
-    let melody = melodyFromPitchFrames(framesRef.current);
-    if (melody.length === 0 && pcmChunksRef.current.length > 0) {
-      const total = pcmChunksRef.current.reduce((n, c) => n + c.length, 0);
-      const pcm = new Float32Array(total);
-      let off = 0;
-      for (const chunk of pcmChunksRef.current) {
-        pcm.set(chunk, off);
-        off += chunk.length;
-      }
-      const { pitchFramesFromPcm } = await import('../audio/pitchYin');
-      melody = melodyFromPitchFrames(pitchFramesFromPcm(pcm, sampleRateRef.current));
-    }
-    return melody;
+  const melodyFromLiveFrames = useCallback((): NoteEvent[] => {
+    return melodyFromPitchFrames(stabilizePitchFrames(framesRef.current));
   }, []);
+
+  const melodyFromPcm = useCallback(async (): Promise<NoteEvent[]> => {
+    if (pcmChunksRef.current.length === 0) return [];
+    const total = pcmChunksRef.current.reduce((n, c) => n + c.length, 0);
+    const pcm = new Float32Array(total);
+    let off = 0;
+    for (const chunk of pcmChunksRef.current) {
+      pcm.set(chunk, off);
+      off += chunk.length;
+    }
+    const { pitchFramesFromPcm } = await import('../audio/pitchYin');
+    return melodyFromPitchFrames(pitchFramesFromPcm(pcm, sampleRateRef.current));
+  }, []);
+
+  const analyzeCapture = useCallback(async (): Promise<NoteEvent[]> => {
+    const live = melodyFromLiveFrames();
+    if (live.length > 0) return live;
+    return melodyFromPcm();
+  }, [melodyFromLiveFrames, melodyFromPcm]);
 
   const stopHum = useCallback(async () => {
     try {
@@ -150,13 +188,6 @@ export function useHumCapture() {
 
       phaseRef.current = 'stopping';
       stream.stop();
-
-      await setAudioModeAsync({
-        allowsRecording: false,
-        playsInSilentMode: true,
-        shouldPlayInBackground: false,
-        interruptionMode: 'duckOthers',
-      });
 
       const melody = await analyzeCapture();
       setLastMelody(melody);

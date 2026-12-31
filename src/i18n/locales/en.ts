@@ -106,6 +106,7 @@ export const en: Translations = {
     needChord: 'Add at least one chord',
     presetNeedChord: '{{preset}} selected — add chords first',
     presetNeedMelody: '{{preset}} selected — create a melody first',
+    analyzingHum: 'Analyzing your hum…',
     pitchFailed: 'Could not detect pitch. Hum a single note, a bit louder.',
     nothingToExportChords: 'No chords to export',
     nothingToExportMelody: 'No melody to export',

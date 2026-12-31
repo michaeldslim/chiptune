@@ -19,7 +19,7 @@ import { PresetPicker } from '../components/PresetPicker';
 import { PreviewVolumeBar } from '../components/PreviewVolumeBar';
 import { ProgressionAccordion } from '../components/ProgressionAccordion';
 import type { ChiptunePresetId, ChordEvent, NoteEvent } from '../audio/types';
-import { playUriLoop, setPlaybackVolume, stopPlayback } from '../audio/playback';
+import { playUriLoop, preparePlaybackMode, setPlaybackVolume, stopPlayback } from '../audio/playback';
 import { useHumCapture } from '../hooks/useHumCapture';
 import {
   LOOP_DURATION_SEC,
@@ -121,7 +121,7 @@ export function CreateScreen() {
     presetId: ChiptunePresetId,
     nextOctave: number,
   ) =>
-    `v7|${presetId}|${nextBpm}|${nextOctave}|${notes.map((n) => `${n.midi}:${n.startSec}:${n.durationSec}`).join(',')}`;
+    `v17|${presetId}|${nextBpm}|${nextOctave}|${notes.map((n) => `${n.midi}:${n.startSec}:${n.durationSec}`).join(',')}`;
 
   const renderCached = useCallback(
     async (
@@ -182,7 +182,7 @@ export function CreateScreen() {
       setBusy(true);
       clearStatus();
       try {
-        const key = `chords|${presetId}|${bpm}|${targetOctave}|${targetChords.map((c) => c.id).join(',')}`;
+        const key = `chords|v17|${presetId}|${bpm}|${targetOctave}|${targetChords.map((c) => c.id).join(',')}`;
         let uri = renderCacheRef.current.get(key);
         if (!uri) {
           uri = (await renderChordLoopWav(targetChords, bpm, presetId, targetOctave)).uri;
@@ -284,6 +284,8 @@ export function CreateScreen() {
       if (notes.length > 0) {
         await playMelody(notes, preset);
       } else {
+        await preparePlaybackMode();
+        setBusy(false);
         showStatus('status.pitchFailed');
       }
     },
@@ -445,6 +447,8 @@ export function CreateScreen() {
           }}
           onPressOut={() => {
             void (async () => {
+              setBusy(true);
+              showStatus('status.analyzingHum');
               const { melody: notes } = await stopHum();
               await onHumFinished(notes);
             })();
