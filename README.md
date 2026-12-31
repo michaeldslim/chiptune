@@ -30,6 +30,7 @@
 | Arcade | Dual square stack |
 | Famicom | 2A03 pulse + triangle |
 | Game Boy | DMG CH1/CH2 pulse |
+| Chip Piano | 배음 + 감쇠로 만든 칩 피아노 |
 
 ## 인기 코드 진행
 
