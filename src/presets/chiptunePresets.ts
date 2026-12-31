@@ -39,7 +39,7 @@ export const CHIP_PRESETS: Record<ChiptunePresetId, ChiptunePreset> = {
     melody: {
       wave: 'pulse',
       pulseDuty: 0.125,
-      gain: 0.42,
+      gain: 0.30,
       attackSec: 0.002,
       releaseSec: 0.018,
       detuneCents: 0,
@@ -49,7 +49,7 @@ export const CHIP_PRESETS: Record<ChiptunePresetId, ChiptunePreset> = {
     melody2: {
       wave: 'pulse',
       pulseDuty: 0.25,
-      gain: 0.11,
+      gain: 0.16,
       attackSec: 0.001,
       releaseSec: 0.02,
       detuneCents: 4,
@@ -73,7 +73,7 @@ export const CHIP_PRESETS: Record<ChiptunePresetId, ChiptunePreset> = {
     melody: {
       wave: 'pulse',
       pulseDuty: 0.25,
-      gain: 0.4,
+      gain: 0.28,
       attackSec: 0.0005,
       releaseSec: 0.012,
       detuneCents: 0,
@@ -81,7 +81,7 @@ export const CHIP_PRESETS: Record<ChiptunePresetId, ChiptunePreset> = {
     melody2: {
       wave: 'pulse',
       pulseDuty: 0.5,
-      gain: 0.12,
+      gain: 0.16,
       attackSec: 0.0005,
       releaseSec: 0.016,
       detuneCents: -6,
@@ -105,7 +105,7 @@ export const CHIP_PRESETS: Record<ChiptunePresetId, ChiptunePreset> = {
     subtitle: 'Dual square stack',
     melody: {
       wave: 'square',
-      gain: 0.36,
+      gain: 0.26,
       attackSec: 0.001,
       releaseSec: 0.02,
       detuneCents: 11,
@@ -114,7 +114,7 @@ export const CHIP_PRESETS: Record<ChiptunePresetId, ChiptunePreset> = {
     },
     melody2: {
       wave: 'square',
-      gain: 0.12,
+      gain: 0.16,
       attackSec: 0.001,
       releaseSec: 0.016,
       detuneCents: -7,
@@ -137,14 +137,14 @@ export const CHIP_PRESETS: Record<ChiptunePresetId, ChiptunePreset> = {
     subtitle: 'AY-3-8910 3ch PSG',
     melody: {
       wave: 'square',
-      gain: 0.34,
+      gain: 0.24,
       attackSec: 0.001,
       releaseSec: 0.016,
       detuneCents: 0,
     },
     harmony: {
       wave: 'square',
-      gain: 0.12,
+      gain: 0.16,
       attackSec: 0.001,
       releaseSec: 0.016,
       detuneCents: 3,
@@ -168,7 +168,7 @@ export const CHIP_PRESETS: Record<ChiptunePresetId, ChiptunePreset> = {
     subtitle: 'Original wavetable voice',
     melody: {
       wave: 'wavetable',
-      gain: 0.38,
+      gain: 0.26,
       attackSec: 0.002,
       releaseSec: 0.03,
       detuneCents: 0,
@@ -177,7 +177,7 @@ export const CHIP_PRESETS: Record<ChiptunePresetId, ChiptunePreset> = {
     },
     harmony: {
       wave: 'wavetable',
-      gain: 0.14,
+      gain: 0.17,
       attackSec: 0.002,
       releaseSec: 0.024,
       detuneCents: 4,

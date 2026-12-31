@@ -205,7 +205,7 @@ export function renderChiptuneToPcm(
 
   const mix = mixChannels(
     [melodyBuf, melody2Buf, harmonyBuf, bassBuf, drumBuf, echoBuf],
-    [1, 0.85, 0.85, 1, 1, 1],
+    [1, 0.82, 0.82, 1, 1, 1],
   );
 
   const crush = preset.bitCrush ?? 0;
