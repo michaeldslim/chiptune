@@ -1,5 +1,5 @@
-import { chordById, transposeChord } from './chords';
-import { makeRandom, seedFromMelody, type SongPlan } from './musicTheory';
+import { chordById, transposeChord, type ChordDef } from './chords';
+import { liftBassMidi, pitchClass } from './musicTheory';
 import {
   presetUsesHarmony,
   type Arrangement,
@@ -36,34 +36,37 @@ export function tileChords(
   return out;
 }
 
-function chordPlan(chords: ChordEvent[], octaveOffset: number): SongPlan {
-  const asNotes = chords.map((c, i) => ({
-    midi: chordById(c.id).tones[0],
-    startSec: i,
-    durationSec: 1,
-  }));
-  return {
-    key: { tonicPc: 0, mode: 'major', tonicMidi: 60 },
-    progression: [0, 7, 9, 5],
-    features: { density: 1.2, range: 12, register: 72, drift: 0 },
-    leadCenter: 76 + octaveOffset * 12,
-    seed: seedFromMelody(asNotes),
-    swing: 0.05,
-  };
+function midiNear(pc: number, around: number): number {
+  let midi = Math.round(around / 12) * 12 + pc;
+  if (midi - around > 6) midi -= 12;
+  if (around - midi > 6) midi += 12;
+  return midi;
 }
 
-function leadFromChords(slots: ChordEvent[], octaveOffset: number): NoteEvent[] {
+function chordIntervals(chord: ChordDef): { third: number; color: number } {
+  const minorThird = chord.quality === 'min' || chord.quality === 'min7';
+  const third = minorThird ? 3 : 4;
+  if (chord.quality === '7' || chord.quality === 'min7') return { third, color: 10 };
+  if (chord.quality === 'maj7') return { third, color: 11 };
+  return { third, color: 7 };
+}
+
+function heldVoice(
+  slots: ChordEvent[],
+  octaveOffset: number,
+  pickMidi: (chord: ChordDef) => number,
+): NoteEvent[] {
   return slots.map((slot) => {
     const chord = transposeChord(chordById(slot.id), octaveOffset);
-    const top = Math.max(...chord.tones) + 12;
     return {
-      midi: top,
+      midi: pickMidi(chord),
       startSec: slot.startSec,
-      durationSec: slot.durationSec * 0.9,
+      durationSec: slot.durationSec * 0.92,
     };
   });
 }
 
+/** Quiet arpeggio on the support channel so the held chord stays in front. */
 function arpFromChords(slots: ChordEvent[], bpm: number, octaveOffset: number): NoteEvent[] {
   const eighth = 60 / bpm / 2;
   const out: NoteEvent[] = [];
@@ -77,55 +80,37 @@ function arpFromChords(slots: ChordEvent[], bpm: number, octaveOffset: number): 
       out.push({
         midi: tones[i % tones.length],
         startSec: t,
-        durationSec: eighth * 0.65,
+        durationSec: eighth * 0.5,
       });
     }
   }
   return out;
 }
 
-function bassFromChords(
-  slots: ChordEvent[],
-  bpm: number,
-  octaveOffset: number,
-  preset: ChiptunePresetId,
-): NoteEvent[] {
-  const beat = 60 / bpm;
-  const out: NoteEvent[] = [];
-  for (const slot of slots) {
+/** Hold the 5th, or the 7th on seventh chords, on the lead. */
+function leadFromChords(slots: ChordEvent[], octaveOffset: number): NoteEvent[] {
+  return heldVoice(slots, octaveOffset, (chord) => {
+    const { color } = chordIntervals(chord);
+    const pc = (pitchClass(chord.bass) + color) % 12;
+    return midiNear(pc, 71);
+  });
+}
+
+function bassFromChords(slots: ChordEvent[], octaveOffset: number): NoteEvent[] {
+  return slots.map((slot) => {
     const chord = transposeChord(chordById(slot.id), octaveOffset);
-    const root = chord.bass;
-    const fifth = root + 7;
-    const beats = Math.max(1, Math.round(slot.durationSec / beat));
-    for (let i = 0; i < beats; i++) {
-      const t = slot.startSec + i * beat;
-      if (t >= slot.startSec + slot.durationSec - 0.01) break;
-      const midi =
-        preset === 'gameboy'
-          ? i === 2
-            ? fifth
-            : root
-          : [root, fifth, root + 12, fifth][i % 4];
-      out.push({
-        midi,
-        startSec: t,
-        durationSec: beat * (preset === 'famicom' ? 0.9 : 0.7),
-      });
-    }
-  }
-  return out;
+    return {
+      midi: liftBassMidi(chord.bass),
+      startSec: slot.startSec,
+      durationSec: slot.durationSec * 0.94,
+    };
+  });
 }
 
-function drumsForChords(
-  bpm: number,
-  durationSec: number,
-  preset: ChiptunePresetId,
-  plan: SongPlan,
-): DrumHit[] {
+function drumsForChords(bpm: number, durationSec: number, preset: ChiptunePresetId): DrumHit[] {
   const beat = 60 / bpm;
   const barSec = beat * 4;
   const eighth = beat / 2;
-  const rand = makeRandom(plan.seed ^ 0x51ed);
   const hits: DrumHit[] = [];
   const bars = Math.ceil(durationSec / barSec);
   const busyHat = preset === 'arcade';
@@ -137,9 +122,6 @@ function drumsForChords(
       if (slot === 0 || slot === 4) hits.push({ startSec: t, kind: 'kick' });
       if (slot === 2 || slot === 6) hits.push({ startSec: t, kind: 'snare' });
       if (busyHat || slot % 2 === 1) hits.push({ startSec: t, kind: 'hat' });
-      if (bar % 2 === 1 && slot === 5 && rand() < 0.4) {
-        hits.push({ startSec: t, kind: 'kick' });
-      }
     }
   }
   return hits;
@@ -153,14 +135,13 @@ export function arrangeFromChords(
   octaveOffset = 0,
 ): Arrangement {
   const slots = tileChords(chords, bpm, loopDurationSec);
-  const plan = chordPlan(chords, octaveOffset);
   const color = arpFromChords(slots, bpm, octaveOffset);
   return {
     bpm,
     melody: leadFromChords(slots, octaveOffset),
     melody2: presetUsesHarmony(preset) ? [] : color,
     harmony: presetUsesHarmony(preset) ? color : [],
-    bass: bassFromChords(slots, bpm, octaveOffset, preset),
-    drumHits: drumsForChords(bpm, loopDurationSec, preset, plan),
+    bass: bassFromChords(slots, octaveOffset),
+    drumHits: drumsForChords(bpm, loopDurationSec, preset),
   };
 }
