@@ -1,6 +1,6 @@
 import type { ChiptunePresetId } from '../audio/types';
 
-export type PresetWave = 'square' | 'triangle' | 'pulse' | 'wavetable';
+export type PresetWave = 'square' | 'triangle' | 'pulse' | 'wavetable' | 'piano';
 
 export type PresetVoice = {
   wave: PresetWave;
@@ -11,9 +11,13 @@ export type PresetVoice = {
   detuneCents: number;
   vibratoHz?: number;
   vibratoDepthCents?: number;
+  /** Exponential decay time constant. Used by the chip-piano voice. */
+  decaySec?: number;
+  /** Minimum level after decay so the tail does not disappear. */
+  sustain?: number;
 };
 
-export type DrumEngine = 'nes' | 'gameboy' | 'arcade' | 'msx' | 'scc';
+export type DrumEngine = 'nes' | 'gameboy' | 'arcade' | 'msx' | 'scc' | 'piano';
 
 export type ChiptunePreset = {
   id: ChiptunePresetId;
@@ -193,5 +197,41 @@ export const CHIP_PRESETS: Record<ChiptunePresetId, ChiptunePreset> = {
     drumGain: 0.38,
     bitCrush: 5,
     masterGain: 0.84,
+  },
+  piano: {
+    id: 'piano',
+    label: 'Chip Piano',
+    subtitle: 'Decaying harmonic keys',
+    melody: {
+      wave: 'piano',
+      gain: 0.62,
+      attackSec: 0.004,
+      releaseSec: 0.08,
+      decaySec: 0.72,
+      sustain: 0.22,
+      detuneCents: 0,
+    },
+    harmony: {
+      wave: 'piano',
+      gain: 0.34,
+      attackSec: 0.003,
+      releaseSec: 0.06,
+      decaySec: 0.36,
+      sustain: 0.16,
+      detuneCents: 3,
+    },
+    bass: {
+      wave: 'piano',
+      gain: 0.58,
+      attackSec: 0.006,
+      releaseSec: 0.1,
+      decaySec: 0.85,
+      sustain: 0.28,
+      detuneCents: 0,
+    },
+    drums: 'piano',
+    drumGain: 0.26,
+    bitCrush: 0,
+    masterGain: 1.18,
   },
 };

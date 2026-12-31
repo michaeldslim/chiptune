@@ -77,6 +77,7 @@ const PRESET_HAT: Record<ChiptunePresetId, HatMode> = {
   arcade: 'eighth',
   msx: 'offbeat',
   scc: 'quarter',
+  piano: 'quarter',
 };
 
 function hatOnSlot(mode: HatMode, slot: number): boolean {

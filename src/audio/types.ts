@@ -1,7 +1,7 @@
-export type ChiptunePresetId = 'famicom' | 'gameboy' | 'arcade' | 'msx' | 'scc';
+export type ChiptunePresetId = 'famicom' | 'gameboy' | 'arcade' | 'msx' | 'scc' | 'piano';
 
 export function presetUsesHarmony(preset: ChiptunePresetId): boolean {
-  return preset === 'msx' || preset === 'scc';
+  return preset === 'msx' || preset === 'scc' || preset === 'piano';
 }
 
 export type NoteEvent = {

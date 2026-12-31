@@ -38,6 +38,16 @@ function sampleWave(phase: number, voice: PresetVoice): number {
       const idx = Math.floor(p * WAVETABLE.length) % WAVETABLE.length;
       return WAVETABLE[idx];
     }
+    case 'piano': {
+      const twoPi = Math.PI * 2;
+      return (
+        Math.sin(twoPi * p) * 1 +
+        Math.sin(twoPi * p * 2) * 0.42 +
+        Math.sin(twoPi * p * 3) * 0.2 +
+        Math.sin(twoPi * p * 4) * 0.1 +
+        Math.sin(twoPi * p * 5) * 0.05
+      ) / 1.55;
+    }
     case 'square':
     default:
       return p < 0.5 ? 1 : -1;
@@ -50,8 +60,13 @@ function envAmp(t: number, noteStart: number, noteEnd: number, voice: PresetVoic
   const attack = Math.min(voice.attackSec, noteLen / 2);
   const release = Math.min(voice.releaseSec, noteLen / 2);
   if (rel < attack) return rel / attack;
-  if (t > noteEnd - release) return (noteEnd - t) / release;
-  return 1;
+  let amp = 1;
+  if (voice.decaySec && voice.decaySec > 0) {
+    const sustain = voice.sustain ?? 0;
+    amp = sustain + (1 - sustain) * Math.exp(-(rel - attack) / voice.decaySec);
+  }
+  if (t > noteEnd - release) amp *= (noteEnd - t) / release;
+  return amp;
 }
 
 function renderVoice(
@@ -102,7 +117,7 @@ function renderKick(
   for (let i = 0; i < len && start + i < buffer.length; i++) {
     const t = i / sampleRate;
     const decay = Math.exp(-t * (engine === 'nes' ? 48 : 35));
-    const f0 = engine === 'msx' || engine === 'scc' ? 90 : 130;
+    const f0 = engine === 'msx' || engine === 'scc' || engine === 'piano' ? 90 : 130;
     const f1 = 55;
     const f = f1 + (f0 - f1) * Math.exp(-t * 60);
     const s = Math.sin(2 * Math.PI * f * t) * decay * gain;
@@ -117,11 +132,11 @@ function renderSnare(
   gain: number,
   engine: string,
 ): void {
-  const len = Math.floor((engine === 'msx' || engine === 'scc' ? 0.05 : 0.07) * sampleRate);
+  const len = Math.floor((engine === 'msx' || engine === 'scc' || engine === 'piano' ? 0.05 : 0.07) * sampleRate);
   for (let i = 0; i < len && start + i < buffer.length; i++) {
     const t = i / len;
     const decay = 1 - t;
-    const n = lfsrNoise(start + i * 7 + (engine === 'msx' || engine === 'scc' ? 3 : 0)) * 2;
+    const n = lfsrNoise(start + i * 7 + (engine === 'msx' || engine === 'scc' || engine === 'piano' ? 3 : 0)) * 2;
     buffer[start + i] += n * decay * gain * 0.55;
   }
 }
@@ -215,6 +230,9 @@ export function renderChiptuneToPcm(
   for (let i = 0; i < length; i++) {
     let s = (mix[i] - dc) * preset.masterGain;
     if (crush > 0) s = bitCrushSample(s, crush);
+    if (preset.id === 'piano') {
+      s = Math.tanh(s * 1.05) * 0.92;
+    }
     mix[i] = Math.max(-0.98, Math.min(0.98, s));
   }
   return mix;
