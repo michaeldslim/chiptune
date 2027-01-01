@@ -98,6 +98,7 @@ export function CreateScreen() {
   const [previewVolume, setPreviewVolume] = useState(DEFAULT_PREVIEW_VOLUME);
   const [kssVolume, setKssVolume] = useState(DEFAULT_PREVIEW_VOLUME);
   const renderCacheRef = useRef(new Map<string, string>());
+  const humHoldingRef = useRef(false);
   const kssSongScanRef = useRef(new Set<string>());
   const playingKssRef = useRef(playingKss);
   const kssPausedRef = useRef(kssPaused);
@@ -687,10 +688,18 @@ export function CreateScreen() {
           liveMidi={liveMidi}
           noteCount={noteCount}
           onPressIn={() => {
-            if (isPlaying) stopPreview();
-            void startHum();
+            humHoldingRef.current = true;
+            void (async () => {
+              const started = await startHum();
+              if (!started || !humHoldingRef.current) return;
+              stopKssLive();
+              stopPlayback(player);
+              setPlayingKss(null);
+              setKssPaused(false);
+            })();
           }}
           onPressOut={() => {
+            humHoldingRef.current = false;
             void (async () => {
               setBusy(true);
               showStatus('status.analyzingHum');

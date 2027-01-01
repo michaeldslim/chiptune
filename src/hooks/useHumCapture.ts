@@ -119,7 +119,7 @@ export function useHumCapture() {
 
   const startHum = useCallback(async () => {
     if (phaseRef.current === 'starting' || phaseRef.current === 'recording') {
-      return;
+      return phaseRef.current === 'recording';
     }
 
     const run = (async () => {
@@ -141,6 +141,7 @@ export function useHumCapture() {
     startPromiseRef.current = run;
     try {
       await run;
+      return true;
     } catch (e) {
       phaseRef.current = 'idle';
       try {
@@ -149,6 +150,7 @@ export function useHumCapture() {
         /* already stopped */
       }
       setError(e instanceof AppError ? e.code : 'recording_start_failed');
+      return false;
     } finally {
       if (startPromiseRef.current === run) startPromiseRef.current = null;
     }

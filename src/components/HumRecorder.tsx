@@ -1,9 +1,13 @@
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useI18n } from '../i18n/I18nProvider';
 import { midiLabel } from '../utils/midiLabel';
 import type { ThemeColors } from '../theme/themes';
 import { useThemedStyles } from '../theme/useThemedStyles';
+
+const HOLD_DELAY_MS = 200;
+const MOVE_SLOP_PX = 12;
 
 type Props = {
   isCapturing: boolean;
@@ -22,15 +26,65 @@ export function HumRecorder({
 }: Props) {
   const { t } = useI18n();
   const styles = useThemedStyles(createStyles);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startPointRef = useRef<{ x: number; y: number } | null>(null);
+  const holdStartedRef = useRef(false);
+  const cancelledRef = useRef(false);
+  const [pendingHold, setPendingHold] = useState(false);
+
+  const clearHoldTimer = () => {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  };
+
+  const cancelPendingHold = () => {
+    cancelledRef.current = true;
+    clearHoldTimer();
+    startPointRef.current = null;
+    setPendingHold(false);
+  };
+
+  useEffect(() => () => clearHoldTimer(), []);
 
   return (
     <View style={styles.wrap}>
       <Text style={styles.title}>{t('hum.title')}</Text>
       <Text style={styles.hint}>{t('hum.hint')}</Text>
       <Pressable
-        onPressIn={onPressIn}
-        onPressOut={onPressOut}
-        style={[styles.pad, isCapturing && styles.padActive]}
+        onPressIn={(event) => {
+          cancelledRef.current = false;
+          holdStartedRef.current = false;
+          startPointRef.current = {
+            x: event.nativeEvent.pageX,
+            y: event.nativeEvent.pageY,
+          };
+          clearHoldTimer();
+          setPendingHold(true);
+          holdTimerRef.current = setTimeout(() => {
+            holdTimerRef.current = null;
+            if (cancelledRef.current) return;
+            holdStartedRef.current = true;
+            setPendingHold(false);
+            onPressIn();
+          }, HOLD_DELAY_MS);
+        }}
+        onPressMove={(event) => {
+          if (holdStartedRef.current || !startPointRef.current) return;
+          const dx = event.nativeEvent.pageX - startPointRef.current.x;
+          const dy = event.nativeEvent.pageY - startPointRef.current.y;
+          if (dx * dx + dy * dy > MOVE_SLOP_PX * MOVE_SLOP_PX) {
+            cancelPendingHold();
+          }
+        }}
+        onPressOut={() => {
+          const shouldStop = holdStartedRef.current;
+          cancelPendingHold();
+          holdStartedRef.current = false;
+          if (shouldStop) onPressOut();
+        }}
+        style={[styles.pad, (isCapturing || pendingHold) && styles.padActive]}
       >
         <Text style={styles.padEmoji}>{isCapturing ? '🎙️' : '🎵'}</Text>
         <Text style={styles.padText}>{isCapturing ? t('hum.listening') : t('hum.hold')}</Text>
