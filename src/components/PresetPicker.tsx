@@ -80,6 +80,7 @@ export function PresetPicker({ value, onChange, disabled }: Props) {
       <FlatList
         ref={listRef}
         horizontal
+        nestedScrollEnabled
         data={ORDER}
         keyExtractor={(id) => id}
         showsHorizontalScrollIndicator={false}

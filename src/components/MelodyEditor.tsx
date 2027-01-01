@@ -45,7 +45,13 @@ export function MelodyEditor({ melody, onChange }: Props) {
           </Pressable>
         </View>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroll}>
+      <ScrollView
+        horizontal
+        nestedScrollEnabled
+        directionalLockEnabled
+        showsHorizontalScrollIndicator={false}
+        style={styles.scroll}
+      >
         <View style={styles.chips}>
           {sorted.map((n) => (
             <Pressable

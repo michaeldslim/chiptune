@@ -47,7 +47,13 @@ export function ChordEditor({ chords, onChange }: Props) {
           </Pressable>
         </View>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroll}>
+      <ScrollView
+        horizontal
+        nestedScrollEnabled
+        directionalLockEnabled
+        showsHorizontalScrollIndicator={false}
+        style={styles.scroll}
+      >
         <View style={styles.chips}>
           {chords.map((c, i) => (
             <Pressable key={`${c.id}-${i}`} style={styles.chip} onPress={() => removeAt(i)}>
