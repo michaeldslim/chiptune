@@ -69,13 +69,6 @@ export const en: Translations = {
     sevenths: 'Dominant 7ths',
     soft7: 'Maj7 & min7',
   },
-  msxDemo: {
-    title: 'Original MSX demos',
-    cardOpenHint: 'Tap again to collapse',
-    cardClosedHint: 'Tap to show demos',
-    hint: 'Not game rips — loops made in this app',
-    playing: '{{engine}} · original demo playing',
-  },
   kss: {
     title: 'MSX KSS',
     cardOpenHint: 'Tap again to collapse',

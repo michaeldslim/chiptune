@@ -5,7 +5,6 @@ import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import { buildChiptuneLoop, buildChiptuneLoopFromChords } from '../audio/buildLoop';
 import { renderKssWavFile } from '../audio/kssEngine';
 import type { KssMixMode } from '../audio/kssFormat';
-import { renderMsxDemoPcm } from '../audio/originalMsxDemo';
 import { floatTo16BitPcm, encodeWav } from '../audio/wav';
 import { AppError } from '../i18n/AppError';
 import type { ChiptunePresetId, ChordEvent, NoteEvent } from '../audio/types';
@@ -48,11 +47,6 @@ export async function renderChordLoopWav(
     octaveOffset,
   );
   return writeWavFile(pcm, `chiptune-chords-${Date.now()}.wav`);
-}
-
-export async function renderMsxDemoWav(demoId: 'psg' | 'scc'): Promise<ExportResult> {
-  const pcm = renderMsxDemoPcm(demoId, SAMPLE_RATE);
-  return writeWavFile(pcm, `msx-demo-${demoId}.wav`);
 }
 
 export async function renderKssWav(track: KssTrack, mode: KssMixMode): Promise<ExportResult> {

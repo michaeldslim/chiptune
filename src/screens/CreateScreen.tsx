@@ -15,7 +15,6 @@ import { ChordPad } from '../components/ChordPad';
 import { HumRecorder } from '../components/HumRecorder';
 import { KssPlayerCard } from '../components/KssPlayerCard';
 import { MelodyEditor } from '../components/MelodyEditor';
-import { MsxDemoCard } from '../components/MsxDemoCard';
 import { PresetPicker } from '../components/PresetPicker';
 import { PreviewVolumeBar } from '../components/PreviewVolumeBar';
 import { ProgressionAccordion } from '../components/ProgressionAccordion';
@@ -35,7 +34,6 @@ import {
   renderChordLoopWav,
   renderKssWav,
   renderLoopWav,
-  renderMsxDemoWav,
   saveWavToLibrary,
   shareWav,
 } from '../export/exportLoop';
@@ -79,7 +77,6 @@ export function CreateScreen() {
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<StatusMessage | null>(null);
   const [chordsVisible, setChordsVisible] = useState(true);
-  const [playingDemo, setPlayingDemo] = useState<'psg' | 'scc' | null>(null);
   const [kssTracks, setKssTracks] = useState<KssTrack[]>([]);
   const [playingKss, setPlayingKss] = useState<{ id: string; mode: KssMixMode } | null>(null);
   const [kssPaused, setKssPaused] = useState(false);
@@ -151,7 +148,6 @@ export function CreateScreen() {
 
   const stopPreview = useCallback(() => {
     stopPlayback(player);
-    setPlayingDemo(null);
     setPlayingKss(null);
     setKssPaused(false);
     showStatus('status.previewStopped');
@@ -197,7 +193,6 @@ export function CreateScreen() {
       try {
         const uri = await renderCached(targetMelody, bpm, presetId, targetOctave);
         await playUriLoop(player, uri, previewVolume);
-        setPlayingDemo(null);
         setPlayingKss(null);
         setKssPaused(false);
         showStatus('status.playingLoop', {
@@ -233,7 +228,6 @@ export function CreateScreen() {
           renderCacheRef.current.set(key, uri);
         }
         await playUriLoop(player, uri, previewVolume);
-        setPlayingDemo(null);
         setPlayingKss(null);
         setKssPaused(false);
         showStatus('status.playingChords', {
@@ -270,39 +264,6 @@ export function CreateScreen() {
       else await playMelody(targetMelody, preset);
     },
     [melody, chords, mode, preset, isPlaying, stopPreview, playMelody, playChords],
-  );
-
-  const playMsxDemo = useCallback(
-    async (demoId: 'psg' | 'scc') => {
-      if (isPlaying && playingDemo === demoId) {
-        stopPreview();
-        return;
-      }
-      setBusy(true);
-      clearStatus();
-      try {
-        const key = `msx-demo|${demoId}`;
-        let uri = renderCacheRef.current.get(key);
-        if (!uri) {
-          uri = (await renderMsxDemoWav(demoId)).uri;
-          renderCacheRef.current.set(key, uri);
-        }
-        await playUriLoop(player, uri, previewVolume);
-        setPlayingDemo(demoId);
-        setPlayingKss(null);
-        setKssPaused(false);
-        setPreset(demoId === 'scc' ? 'scc' : 'msx');
-        showStatus('msxDemo.playing', {
-          engine: demoId === 'scc' ? 'MSX SCC' : 'MSX PSG',
-        });
-      } catch (e) {
-        setPlayingDemo(null);
-        showError(e);
-      } finally {
-        setBusy(false);
-      }
-    },
-    [isPlaying, playingDemo, stopPreview, player, previewVolume, showStatus, clearStatus, showError],
   );
 
   const playKss = useCallback(
@@ -349,7 +310,6 @@ export function CreateScreen() {
           renderCacheRef.current.set(key, uri);
         }
         await playUriLoop(player, uri, kssVolume);
-        setPlayingDemo(null);
         setPlayingKss({ id: track.id, mode });
         setKssPaused(false);
         showStatus('kss.playing', {
@@ -544,11 +504,6 @@ export function CreateScreen() {
 
       {modeTabs}
       <PresetPicker value={preset} onChange={onPresetPress} disabled={busy || isCapturing} />
-      <MsxDemoCard
-        playingId={isPlaying ? playingDemo : null}
-        busy={busy || isCapturing}
-        onPlay={(id) => void playMsxDemo(id)}
-      />
       <KssPlayerCard
         tracks={kssTracks}
         playing={playingKss}
