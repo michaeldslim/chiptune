@@ -30,26 +30,48 @@ export function setPlaybackVolume(player: AudioPlayer, volume: number): void {
   player.volume = Math.min(1, Math.max(0, volume));
 }
 
-export async function playUriLoop(
+async function playUri(
   player: AudioPlayer,
   uri: string,
-  volume = 1,
+  volume: number,
+  loop: boolean,
 ): Promise<void> {
   await preparePlaybackMode();
   player.replace({ uri });
-  player.loop = true;
+  player.loop = loop;
   await waitForPlayerReady(player);
   player.seekTo(0);
   setPlaybackVolume(player, volume);
   player.play();
 }
 
+export async function playUriLoop(
+  player: AudioPlayer,
+  uri: string,
+  volume = 1,
+): Promise<void> {
+  await playUri(player, uri, volume, true);
+}
+
+export async function playUriOnce(
+  player: AudioPlayer,
+  uri: string,
+  volume = 1,
+): Promise<void> {
+  await playUri(player, uri, volume, false);
+}
+
 export function pausePlayback(player: AudioPlayer): void {
   player.pause();
 }
 
-export async function resumePlayback(player: AudioPlayer, volume = 1): Promise<void> {
+export async function resumePlayback(
+  player: AudioPlayer,
+  volume = 1,
+  loop = player.loop,
+): Promise<void> {
   await preparePlaybackMode();
+  player.loop = loop;
   setPlaybackVolume(player, volume);
   player.play();
 }

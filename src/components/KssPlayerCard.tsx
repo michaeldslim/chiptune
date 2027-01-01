@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import type { KssSongInfo } from '../audio/kssEngine';
 import type { KssMixMode } from '../audio/kssFormat';
 import { useI18n } from '../i18n/I18nProvider';
 import type { KssTrack } from '../kss/kssLibrary';
@@ -11,7 +12,10 @@ import { PreviewVolumeBar } from './PreviewVolumeBar';
 type PlayingKss = {
   id: string;
   mode: KssMixMode;
+  song: number;
 };
+
+type SongState = KssSongInfo[] | 'loading' | 'error';
 
 type Props = {
   tracks: KssTrack[];
@@ -20,10 +24,12 @@ type Props = {
   busy: boolean;
   status?: string | null;
   volume: number;
+  songsById: Record<string, SongState>;
   onAdd: () => void;
-  onPlay: (id: string, mode: KssMixMode) => void;
+  onPlay: (id: string, mode: KssMixMode, song: number) => void;
   onRemove: (id: string) => void;
   onVolumeChange: (value: number) => void;
+  onNeedSongs: (id: string) => void | Promise<void>;
 };
 
 const MIX_MODES: KssMixMode[] = ['all', 'psg', 'scc'];
@@ -35,21 +41,33 @@ export function KssPlayerCard({
   busy,
   status,
   volume,
+  songsById,
   onAdd,
   onPlay,
   onRemove,
   onVolumeChange,
+  onNeedSongs,
 }: Props) {
   const { t } = useI18n();
   const styles = useThemedStyles(createStyles);
   const [cardOpen, setCardOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [modeById, setModeById] = useState<Record<string, KssMixMode>>({});
+  const [showAllById, setShowAllById] = useState<Record<string, boolean>>({});
 
   const toggleCard = () => {
     setCardOpen((v) => !v);
     setOpenId(null);
   };
+
+  const openTrack = (id: string, currentlyOpen: boolean) => {
+    setOpenId(currentlyOpen ? null : id);
+  };
+
+  useEffect(() => {
+    const visibleId = playing?.id ?? openId;
+    if (visibleId) onNeedSongs(visibleId);
+  }, [playing?.id, openId, onNeedSongs]);
 
   return (
     <View style={styles.wrap}>
@@ -85,17 +103,16 @@ export function KssPlayerCard({
               const isActive = playing?.id === track.id;
               const open = openId === track.id || isActive;
               const mode = modeById[track.id] ?? playing?.mode ?? 'all';
-              const sameMode = isActive && playing?.mode === mode;
-              const actionLabel = sameMode
-                ? paused
-                  ? t('common.resume')
-                  : t('common.pause')
-                : t('common.listen');
+              const songs = songsById[track.id];
+              const songInfos = Array.isArray(songs) ? songs : [];
+              const showAll = !!showAllById[track.id];
+              const longSongs = songInfos.filter((item) => item.long);
+              const visibleSongs = showAll || longSongs.length === 0 ? songInfos : longSongs;
               return (
                 <View key={track.id} style={styles.item}>
                   <Pressable
                     style={styles.header}
-                    onPress={() => setOpenId(open ? null : track.id)}
+                    onPress={() => openTrack(track.id, open)}
                   >
                     <View style={styles.headerCopy}>
                       <Text style={styles.itemTitle}>{track.name}</Text>
@@ -124,16 +141,74 @@ export function KssPlayerCard({
                           );
                         })}
                       </View>
+                      <Text style={styles.bodyHint}>{t('kss.songHint')}</Text>
+                      {songs === 'loading' || songs === undefined ? (
+                        <Text style={styles.bodyHint}>{t('kss.songScanning')}</Text>
+                      ) : songs === 'error' ? (
+                        <Text style={styles.bodyHint}>{t('errors.kss_engine_failed')}</Text>
+                      ) : songInfos.length === 0 ? (
+                        <Text style={styles.bodyHint}>{t('kss.songEmpty')}</Text>
+                      ) : (
+                        <>
+                          <View style={styles.songFilterRow}>
+                            <Text style={styles.bodyHint}>
+                              {t('kss.songCount', {
+                                shown: visibleSongs.length,
+                                total: songInfos.length,
+                              })}
+                            </Text>
+                            {longSongs.length > 0 && longSongs.length < songInfos.length ? (
+                              <Pressable
+                                onPress={() => {
+                                  setShowAllById((prev) => ({
+                                    ...prev,
+                                    [track.id]: !showAll,
+                                  }));
+                                }}
+                              >
+                                <Text style={styles.filterToggle}>
+                                  {showAll ? t('kss.songShowLong') : t('kss.songShowAll')}
+                                </Text>
+                              </Pressable>
+                            ) : null}
+                          </View>
+                          {visibleSongs.map((item) => {
+                            const rowActive =
+                              isActive && playing?.mode === mode && playing?.song === item.song;
+                            const rowPaused = rowActive && paused;
+                            const playLabel = rowActive
+                              ? rowPaused
+                                ? t('common.resume')
+                                : t('common.pause')
+                              : t('common.listen');
+                            return (
+                              <View
+                                key={item.song}
+                                style={[styles.playlistRow, rowActive && styles.mixChipActive]}
+                              >
+                                <Text style={styles.playlistSong}>{item.song}</Text>
+                                <View style={styles.playlistTitle} />
+                                <Pressable
+                                  style={[
+                                    styles.rowPlay,
+                                    rowActive && !rowPaused && styles.rowPlayActive,
+                                  ]}
+                                  onPress={() => {
+                                    onPlay(track.id, mode, item.song);
+                                  }}
+                                  disabled={busy}
+                                  accessibilityLabel={playLabel}
+                                >
+                                  <Text style={styles.rowPlayText}>
+                                    {rowActive && !rowPaused ? '❚❚' : '▶'}
+                                  </Text>
+                                </Pressable>
+                              </View>
+                            );
+                          })}
+                        </>
+                      )}
                       <View style={styles.actions}>
-                        <Pressable
-                          style={[styles.apply, sameMode && !paused && styles.applyStop]}
-                          onPress={() => {
-                            onPlay(track.id, mode);
-                          }}
-                          disabled={busy}
-                        >
-                          <Text style={styles.applyText}>{actionLabel}</Text>
-                        </Pressable>
                         <Pressable
                           style={styles.remove}
                           onPress={() => {
@@ -201,6 +276,36 @@ function createStyles(colors: ThemeColors) {
     chevron: { color: colors.accent, fontSize: 16, fontWeight: '700' },
     body: { paddingHorizontal: 12, paddingBottom: 12, gap: 10 },
     bodyHint: { color: colors.textDim, fontSize: 11 },
+    songFilterRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    filterToggle: { color: colors.accent, fontWeight: '700', fontSize: 12 },
+    playlistRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 8,
+      paddingHorizontal: 10,
+      borderRadius: 8,
+      backgroundColor: colors.card,
+      marginBottom: 6,
+    },
+    playlistSong: { color: colors.textDim, fontWeight: '700', fontSize: 12, minWidth: 28 },
+    playlistTitle: { color: colors.text, fontWeight: '700', fontSize: 12, flex: 1 },
+    rowPlay: {
+      minWidth: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 6,
+      paddingHorizontal: 8,
+      borderRadius: 8,
+      backgroundColor: colors.accent,
+    },
+    rowPlayActive: { backgroundColor: colors.danger },
+    rowPlayText: { color: colors.onAccent, fontWeight: '800', fontSize: 12 },
     mixRow: { flexDirection: 'row', gap: 6 },
     mixChip: {
       paddingVertical: 6,
@@ -212,14 +317,6 @@ function createStyles(colors: ThemeColors) {
     mixChipText: { color: colors.textDim, fontWeight: '700', fontSize: 12 },
     mixChipTextActive: { color: colors.accent },
     actions: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-    apply: {
-      backgroundColor: colors.accent,
-      borderRadius: 8,
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-    },
-    applyStop: { backgroundColor: colors.danger },
-    applyText: { color: colors.onAccent, fontWeight: '800', fontSize: 12 },
     remove: {
       paddingVertical: 8,
       paddingHorizontal: 8,

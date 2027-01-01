@@ -31,16 +31,30 @@ function errorCodeFromUnknown(error: unknown): ErrorCode | null {
   return null;
 }
 
+export type KssSongInfo = { song: number; long: boolean };
+
+export async function scanKssSongs(track: KssTrack): Promise<KssSongInfo[]> {
+  const source = new File(track.uri);
+  if (!source.exists) throw new AppError('kss_missing');
+  try {
+    return await KssPlayer.scanSongs(fsPath(source.uri));
+  } catch (error) {
+    const code = errorCodeFromUnknown(error);
+    throw new AppError(code ?? 'kss_engine_failed');
+  }
+}
+
 export async function renderKssWavFile(
   track: KssTrack,
   mode: KssMixMode,
+  song: number,
 ): Promise<{ uri: string; bytes: number }> {
   const source = new File(track.uri);
   if (!source.exists) throw new AppError('kss_missing');
 
-  const dest = new File(Paths.document, `kss-${track.id}-${mode}.wav`);
+  const dest = new File(Paths.document, `kss-${track.id}-${mode}-${song}.wav`);
   try {
-    await KssPlayer.renderWav(fsPath(source.uri), fsPath(dest.uri), mode, 0);
+    await KssPlayer.renderWav(fsPath(source.uri), fsPath(dest.uri), mode, song);
   } catch (error) {
     const code = errorCodeFromUnknown(error);
     throw new AppError(code ?? 'kss_engine_failed');

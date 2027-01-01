@@ -49,8 +49,12 @@ export async function renderChordLoopWav(
   return writeWavFile(pcm, `chiptune-chords-${Date.now()}.wav`);
 }
 
-export async function renderKssWav(track: KssTrack, mode: KssMixMode): Promise<ExportResult> {
-  return renderKssWavFile(track, mode);
+export async function renderKssWav(
+  track: KssTrack,
+  mode: KssMixMode,
+  song: number,
+): Promise<ExportResult> {
+  return renderKssWavFile(track, mode, song);
 }
 
 async function writeWavFile(pcm: Float32Array, name: string): Promise<ExportResult> {
