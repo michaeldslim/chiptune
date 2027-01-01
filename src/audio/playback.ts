@@ -44,6 +44,16 @@ export async function playUriLoop(
   player.play();
 }
 
+export function pausePlayback(player: AudioPlayer): void {
+  player.pause();
+}
+
+export async function resumePlayback(player: AudioPlayer, volume = 1): Promise<void> {
+  await preparePlaybackMode();
+  setPlaybackVolume(player, volume);
+  player.play();
+}
+
 export function stopPlayback(player: AudioPlayer): void {
   player.loop = false;
   player.pause();

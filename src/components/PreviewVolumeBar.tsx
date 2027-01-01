@@ -9,9 +9,10 @@ import { useThemedStyles } from '../theme/useThemedStyles';
 type Props = {
   value: number;
   onChange: (value: number) => void;
+  label?: string;
 };
 
-export function PreviewVolumeBar({ value, onChange }: Props) {
+export function PreviewVolumeBar({ value, onChange, label }: Props) {
   const { t } = useI18n();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -19,7 +20,7 @@ export function PreviewVolumeBar({ value, onChange }: Props) {
   return (
     <View style={styles.wrap}>
       <View style={styles.header}>
-        <Text style={styles.label}>{t('volume.label')}</Text>
+        <Text style={styles.label}>{label ?? t('volume.label')}</Text>
         <Text style={styles.pct}>{Math.round(value * 100)}%</Text>
       </View>
       <Slider
