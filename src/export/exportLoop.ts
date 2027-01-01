@@ -3,10 +3,13 @@ import * as Sharing from 'expo-sharing';
 import { Asset, requestPermissionsAsync } from 'expo-media-library';
 
 import { buildChiptuneLoop, buildChiptuneLoopFromChords } from '../audio/buildLoop';
+import { renderKssWavFile } from '../audio/kssEngine';
+import type { KssMixMode } from '../audio/kssFormat';
 import { renderMsxDemoPcm } from '../audio/originalMsxDemo';
 import { floatTo16BitPcm, encodeWav } from '../audio/wav';
 import { AppError } from '../i18n/AppError';
 import type { ChiptunePresetId, ChordEvent, NoteEvent } from '../audio/types';
+import type { KssTrack } from '../kss/kssLibrary';
 
 export const LOOP_DURATION_SEC = 10;
 const SAMPLE_RATE = 44100;
@@ -50,6 +53,10 @@ export async function renderChordLoopWav(
 export async function renderMsxDemoWav(demoId: 'psg' | 'scc'): Promise<ExportResult> {
   const pcm = renderMsxDemoPcm(demoId, SAMPLE_RATE);
   return writeWavFile(pcm, `msx-demo-${demoId}.wav`);
+}
+
+export async function renderKssWav(track: KssTrack, mode: KssMixMode): Promise<ExportResult> {
+  return renderKssWavFile(track, mode);
 }
 
 async function writeWavFile(pcm: Float32Array, name: string): Promise<ExportResult> {

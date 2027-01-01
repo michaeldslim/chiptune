@@ -12,7 +12,14 @@ export type ErrorCode =
   | 'analysis_failed'
   | 'render_failed'
   | 'demo_render_failed'
-  | 'export_failed';
+  | 'export_failed'
+  | 'kss_invalid'
+  | 'kss_unsupported'
+  | 'kss_missing'
+  | 'kss_engine_failed'
+  | 'kss_render_failed'
+  | 'kss_silent'
+  | 'kss_pick_failed';
 
 export class AppError extends Error {
   readonly code: ErrorCode;
