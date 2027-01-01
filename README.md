@@ -18,6 +18,7 @@
 - **편집**: 추출된 노트와 입력한 코드를 지우거나 비울 수 있습니다.
 - **내보내기**: WAV로 공유하거나 기기 앨범에 저장합니다.
 - **MSX 오리지널 데모**: 인기 코드 진행과 같은 아코디언입니다. 펼친 뒤 `Night Relay`(MSX PSG), `Glass Harbor`(MSX SCC)를 들을 수 있습니다.
+- **MSX KSS**: 폰에서 `.kss` / `.kssx` 파일을 골라 목록에 넣고, 곡을 선택한 뒤 전체 / PSG / SCC로 들을 수 있습니다. 재생은 기기 안의 libkss로 렌더합니다.
 
 ## 칩 프리셋
 
@@ -84,11 +85,13 @@ npx eas-cli@latest build --platform android --profile preview
 ## 프로젝트 구조
 
 ```text
-src/audio/          음정 추출, 편곡, 칩 렌더링, WAV
+src/audio/          음정 추출, 편곡, 칩 렌더링, KSS 재생, WAV
+src/kss/            폰에서 고른 KSS 목록 저장
 src/presets/        칩 프리셋
 src/export/         루프 렌더 및 공유/저장
 src/screens/        메인 화면
 src/components/     흥얼, 코드 패드, 프리셋 등 UI
+modules/kss-player/ 네이티브 libkss 렌더러
 android/            Android 네이티브 프로젝트
 app.json            Expo 앱 설정
 eas.json            EAS Build 프로필
