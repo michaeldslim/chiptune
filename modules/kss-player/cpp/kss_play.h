@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 enum { KSS_PLAY_SAMPLE_RATE = 44100 };
-enum { KSS_PLAY_DEFAULT_MAX_MS = 45000 };
+enum { KSS_PLAY_DEFAULT_MAX_MS = 180000 };
 
 /* Open one song for live PCM fill.
  * duration_ms > 0: play that long. Driver stop still ends the song.
