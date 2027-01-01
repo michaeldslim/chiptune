@@ -22,6 +22,8 @@ class KssPlayerModule : Module() {
     song: Int,
   ): Int
 
+  private external fun nativeScanSongs(kssPath: String): IntArray?
+
   private fun queryDisplayName(uriString: String): String? {
     val uri = Uri.parse(uriString)
     if (uri.scheme == "file") {
@@ -56,6 +58,16 @@ class KssPlayerModule : Module() {
         3 -> throw KssRenderException("kss_silent")
         4 -> throw KssRenderException("kss_missing")
         else -> throw KssRenderException("kss_render_failed")
+      }
+    }
+
+    AsyncFunction("scanSongs") { kssPath: String ->
+      val packed = nativeScanSongs(kssPath) ?: throw KssRenderException("kss_invalid")
+      packed.toList().chunked(2).map { pair ->
+        mapOf(
+          "song" to pair[0],
+          "long" to (pair.getOrElse(1) { 0 } != 0),
+        )
       }
     }
   }

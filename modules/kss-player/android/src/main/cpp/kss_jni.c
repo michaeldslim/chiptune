@@ -31,3 +31,39 @@ Java_expo_modules_kssplayer_KssPlayerModule_nativeRenderWav(
   (*env)->ReleaseStringUTFChars(env, mode, mix);
   return result;
 }
+
+JNIEXPORT jintArray JNICALL
+Java_expo_modules_kssplayer_KssPlayerModule_nativeScanSongs(
+    JNIEnv *env,
+    jobject thiz,
+    jstring kss_path) {
+  const char *kss;
+  int songs[256];
+  int flags[256];
+  int count;
+  jintArray out;
+  jint *values;
+  int i;
+
+  (void)thiz;
+  if (!kss_path) return NULL;
+  kss = (*env)->GetStringUTFChars(env, kss_path, NULL);
+  if (!kss) return NULL;
+
+  count = kss_scan_songs(kss, songs, flags, 256);
+  (*env)->ReleaseStringUTFChars(env, kss_path, kss);
+  if (count < 0) return NULL;
+
+  out = (*env)->NewIntArray(env, count * 2);
+  if (!out) return NULL;
+  if (count == 0) return out;
+
+  values = (*env)->GetIntArrayElements(env, out, NULL);
+  if (!values) return NULL;
+  for (i = 0; i < count; i++) {
+    values[i * 2] = songs[i];
+    values[i * 2 + 1] = flags[i];
+  }
+  (*env)->ReleaseIntArrayElements(env, out, values, 0);
+  return out;
+}

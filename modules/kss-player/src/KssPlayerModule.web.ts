@@ -8,6 +8,10 @@ class KssPlayerModule extends NativeModule<{}> {
   async renderWav(): Promise<boolean> {
     throw new Error('kss_engine_failed');
   }
+
+  async scanSongs(): Promise<{ song: number; long: boolean }[]> {
+    throw new Error('kss_engine_failed');
+  }
 }
 
 export default registerWebModule(KssPlayerModule, 'KssPlayerModule');

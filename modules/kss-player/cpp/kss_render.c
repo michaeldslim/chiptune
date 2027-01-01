@@ -1,5 +1,6 @@
 #include "kss_render.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,10 +11,10 @@
 #define MAX_DURATION_SEC 45
 #define STOP_AFTER_LOOPS 1
 #define SILENCE_PEAK 32
-#define PROBE_SEC 4
-#define SUSTAINED_SEC 3
-#define SILENT_SKIP_SEC 2
-#define SFX_TAIL_SEC 2
+#define SCAN_SEC 2
+#define LONG_PROBE_SEC 8
+#define LONG_AUDIBLE_SEC 6
+#define FINGERPRINT_SEC 4
 
 #define MUTE_PSG 0x3f
 #define MUTE_SCC 0x1f
@@ -147,70 +148,88 @@ static void prepare_player(KSSPLAY *player, const char *mode, int song, int qual
   KSSPLAY_set_silent_limit(player, 0);
 }
 
-static int probe_song(KSSPLAY *player, int16_t *chunk, const char *mode, int song, int *sustained_out) {
+static void song_range(KSS *kss, int *min_song, int *max_song) {
+  *min_song = kss->trk_min;
+  *max_song = kss->trk_max;
+  if (*max_song < *min_song) {
+    *min_song = 0;
+    *max_song = 255;
+  }
+}
+
+static int clamp_song(KSS *kss, int song) {
+  int min_song;
+  int max_song;
+  song_range(kss, &min_song, &max_song);
+  if (song < min_song) return min_song;
+  if (song > max_song) return max_song;
+  return song;
+}
+
+static uint32_t hash_pcm(const int16_t *pcm, int samples) {
+  uint32_t hash = 2166136261u;
+  int i;
+  for (i = 0; i < samples; i += 16) {
+    int quantized = pcm[i] / 128;
+    hash ^= (uint32_t)(quantized + 32768);
+    hash *= 16777619u;
+  }
+  return hash;
+}
+
+static int seen_hash(const uint32_t *hashes, int count, uint32_t hash) {
+  int i;
+  for (i = 0; i < count; i++) {
+    if (hashes[i] == hash) return 1;
+  }
+  return 0;
+}
+
+/* Probe one song: skip quickly when silent, otherwise listen long enough to
+ * tell a short effect from a song that keeps playing. */
+static int classify_song(
+    KSSPLAY *player,
+    int16_t *chunk,
+    int16_t *fingerprint_pcm,
+    int song,
+    int *long_out,
+    uint32_t *hash_out) {
   int peak = 0;
   int audible_secs = 0;
-  int silent_run = 0;
   int last_audible = 0;
   int second;
+  int captured = 0;
 
-  prepare_player(player, mode, song, 0);
-  for (second = 0; second < PROBE_SEC; second++) {
+  prepare_player(player, "all", song, 0);
+  memset(fingerprint_pcm, 0, SAMPLE_RATE * FINGERPRINT_SEC * sizeof(int16_t));
+
+  for (second = 0; second < LONG_PROBE_SEC; second++) {
     int chunk_peak;
-
     KSSPLAY_calc(player, chunk, SAMPLE_RATE);
     chunk_peak = peak_abs(chunk, SAMPLE_RATE);
     if (chunk_peak > peak) peak = chunk_peak;
     if (chunk_peak >= SILENCE_PEAK) {
       audible_secs++;
-      silent_run = 0;
       last_audible = 1;
     } else {
-      silent_run++;
       last_audible = 0;
     }
-
-    if (peak < SILENCE_PEAK && (second + 1) >= SILENT_SKIP_SEC) break;
-    if (audible_secs >= SUSTAINED_SEC) break;
-    if (peak >= SILENCE_PEAK && silent_run >= SFX_TAIL_SEC) break;
+    if (second < FINGERPRINT_SEC) {
+      memcpy(
+          fingerprint_pcm + second * SAMPLE_RATE,
+          chunk,
+          SAMPLE_RATE * sizeof(int16_t));
+      captured = (second + 1) * SAMPLE_RATE;
+    }
+    if (peak < SILENCE_PEAK && (second + 1) >= SCAN_SEC) break;
   }
 
-  /* Short effects often beep once and then go silent. Keep looking until a
-   * song is still playing near the end of the probe window. */
-  if (sustained_out) {
-    *sustained_out = (audible_secs >= SUSTAINED_SEC) || last_audible;
+  if (peak < SILENCE_PEAK) return 0;
+  if (long_out) {
+    *long_out = (audible_secs >= LONG_AUDIBLE_SEC) && last_audible;
   }
+  if (hash_out) *hash_out = hash_pcm(fingerprint_pcm, captured);
   return peak;
-}
-
-/* Many game rips leave the first song numbers silent or filled with short
- * sound effects. Prefer the first song that keeps playing. */
-static int choose_audible_song(KSS *kss, KSSPLAY *player, int16_t *chunk, const char *mode, int requested) {
-  int start = requested;
-  int song;
-  int min_song = kss->trk_min;
-  int max_song = kss->trk_max;
-  int fallback = -1;
-  int sustained = 0;
-
-  if (max_song < min_song) {
-    min_song = 0;
-    max_song = 255;
-  }
-  if (start < min_song || start > max_song) start = min_song;
-
-  if (probe_song(player, chunk, mode, start, &sustained) >= SILENCE_PEAK) {
-    if (sustained) return start;
-    fallback = start;
-  }
-
-  for (song = min_song; song <= max_song; song++) {
-    if (song == start) continue;
-    if (probe_song(player, chunk, mode, song, &sustained) < SILENCE_PEAK) continue;
-    if (sustained) return song;
-    if (fallback < 0) fallback = song;
-  }
-  return fallback;
 }
 
 int kss_render_wav(const char *kss_path, const char *wav_path, const char *mode, int song) {
@@ -247,12 +266,7 @@ int kss_render_wav(const char *kss_path, const char *wav_path, const char *mode,
 
   if (KSSPLAY_set_data(player, kss) != 0) goto cleanup;
 
-  song = choose_audible_song(kss, player, chunk, mode, song);
-  if (song < 0) {
-    result = KSS_RENDER_SILENT;
-    goto cleanup;
-  }
-
+  song = clamp_song(kss, song);
   prepare_player(player, mode, song, 1);
   KSSPLAY_set_silent_limit(player, 5000);
 
@@ -280,4 +294,65 @@ cleanup:
   if (player) KSSPLAY_delete(player);
   if (kss) KSS_delete(kss);
   return result;
+}
+
+int kss_scan_songs(
+    const char *kss_path,
+    int *songs_out,
+    int *flags_out,
+    int max_songs) {
+  const char *in_path = strip_file_uri(kss_path);
+  uint32_t size = 0;
+  uint8_t *bytes;
+  KSS *kss = NULL;
+  KSSPLAY *player = NULL;
+  int16_t *chunk = NULL;
+  int16_t *fingerprint_pcm = NULL;
+  uint32_t hashes[256];
+  int min_song;
+  int max_song;
+  int song;
+  int count = 0;
+  int result = KSS_RENDER_FAILED;
+
+  if (!in_path || !songs_out || !flags_out || max_songs <= 0) return -KSS_RENDER_IO;
+
+  bytes = read_file(in_path, &size);
+  if (!bytes) return -KSS_RENDER_IO;
+  if (!has_kss_magic(bytes, size)) {
+    free(bytes);
+    return -KSS_RENDER_INVALID;
+  }
+
+  kss = KSS_bin2kss(bytes, size, in_path);
+  free(bytes);
+  if (!kss) return -KSS_RENDER_INVALID;
+
+  player = KSSPLAY_new(SAMPLE_RATE, 1, 16);
+  chunk = (int16_t *)malloc(SAMPLE_RATE * sizeof(int16_t));
+  fingerprint_pcm = (int16_t *)malloc(SAMPLE_RATE * FINGERPRINT_SEC * sizeof(int16_t));
+  if (!player || !chunk || !fingerprint_pcm) goto cleanup;
+  if (KSSPLAY_set_data(player, kss) != 0) goto cleanup;
+
+  song_range(kss, &min_song, &max_song);
+  for (song = min_song; song <= max_song && count < max_songs; song++) {
+    int is_long = 0;
+    uint32_t hash = 0;
+    if (classify_song(player, chunk, fingerprint_pcm, song, &is_long, &hash) < SILENCE_PEAK) {
+      continue;
+    }
+    if (seen_hash(hashes, count, hash)) continue;
+    hashes[count] = hash;
+    songs_out[count] = song;
+    flags_out[count] = is_long ? KSS_SONG_LONG : 0;
+    count++;
+  }
+  result = count;
+
+cleanup:
+  free(chunk);
+  free(fingerprint_pcm);
+  if (player) KSSPLAY_delete(player);
+  if (kss) KSS_delete(kss);
+  return result == KSS_RENDER_FAILED ? -KSS_RENDER_FAILED : result;
 }
