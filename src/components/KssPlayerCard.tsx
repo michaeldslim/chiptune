@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { KssMixMode } from '../audio/kssFormat';
@@ -46,13 +46,6 @@ export function KssPlayerCard({
   const [openId, setOpenId] = useState<string | null>(null);
   const [modeById, setModeById] = useState<Record<string, KssMixMode>>({});
 
-  const orderedTracks = useMemo(() => {
-    if (!playing) return tracks;
-    const current = tracks.find((track) => track.id === playing.id);
-    if (!current) return tracks;
-    return [current, ...tracks.filter((track) => track.id !== playing.id)];
-  }, [playing, tracks]);
-
   const toggleCard = () => {
     setCardOpen((v) => !v);
     setOpenId(null);
@@ -85,10 +78,10 @@ export function KssPlayerCard({
 
           <PreviewVolumeBar value={volume} onChange={onVolumeChange} label={t('kss.volume')} />
 
-          {orderedTracks.length === 0 ? (
+          {tracks.length === 0 ? (
             <Text style={styles.empty}>{t('kss.empty')}</Text>
           ) : (
-            orderedTracks.map((track) => {
+            tracks.map((track) => {
               const isActive = playing?.id === track.id;
               const open = openId === track.id || isActive;
               const mode = modeById[track.id] ?? playing?.mode ?? 'all';
