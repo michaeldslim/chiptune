@@ -65,9 +65,8 @@ export function KssPlayerCard({
   };
 
   useEffect(() => {
-    const visibleId = playing?.id ?? openId;
-    if (visibleId) onNeedSongs(visibleId);
-  }, [playing?.id, openId, onNeedSongs]);
+    if (openId) onNeedSongs(openId);
+  }, [openId, onNeedSongs]);
 
   return (
     <View style={styles.wrap}>
@@ -102,7 +101,7 @@ export function KssPlayerCard({
           ) : (
             tracks.map((track) => {
               const isActive = playing?.id === track.id;
-              const open = openId === track.id || isActive;
+              const open = openId === track.id;
               const mode = modeById[track.id] ?? playing?.mode ?? 'all';
               const playlistSongs = track.playlist?.length
                 ? kssSongsFromPlaylist(track.playlist)
