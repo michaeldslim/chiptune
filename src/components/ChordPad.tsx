@@ -6,7 +6,6 @@ import { useI18n } from '../i18n/I18nProvider';
 import type { TranslationKey } from '../i18n/locales/ko';
 import type { ThemeColors } from '../theme/themes';
 import { useThemedStyles } from '../theme/useThemedStyles';
-import { hapticTap } from '../utils/haptics';
 
 type Props = {
   chords: ChordEvent[];
@@ -27,14 +26,12 @@ export function ChordPad({ chords, onChange }: Props) {
   const styles = useThemedStyles(createStyles);
 
   const addChord = (id: string) => {
-    hapticTap();
     const last = chords[chords.length - 1];
     const startSec = last ? last.startSec + last.durationSec : 0;
     onChange([...chords, { id, startSec, durationSec: 1 }]);
   };
 
   const reset = () => {
-    hapticTap();
     onChange([]);
   };
 

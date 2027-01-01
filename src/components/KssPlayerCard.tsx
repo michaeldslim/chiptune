@@ -6,7 +6,6 @@ import { useI18n } from '../i18n/I18nProvider';
 import type { KssTrack } from '../kss/kssLibrary';
 import type { ThemeColors } from '../theme/themes';
 import { useThemedStyles } from '../theme/useThemedStyles';
-import { hapticTap } from '../utils/haptics';
 import { PreviewVolumeBar } from './PreviewVolumeBar';
 
 type PlayingKss = {
@@ -76,10 +75,7 @@ export function KssPlayerCard({
           <Pressable
             style={styles.addBtn}
             testID="kss-add"
-            onPress={() => {
-              hapticTap();
-              onAdd();
-            }}
+            onPress={onAdd}
             disabled={busy}
           >
             <Text style={styles.addBtnText}>{t('kss.add')}</Text>
@@ -125,7 +121,6 @@ export function KssPlayerCard({
                               key={mix}
                               style={[styles.mixChip, active && styles.mixChipActive]}
                               onPress={() => {
-                                hapticTap();
                                 setModeById((prev) => ({ ...prev, [track.id]: mix }));
                               }}
                             >
@@ -140,7 +135,6 @@ export function KssPlayerCard({
                         <Pressable
                           style={[styles.apply, sameMode && !paused && styles.applyStop]}
                           onPress={() => {
-                            hapticTap();
                             onPlay(track.id, mode);
                           }}
                           disabled={busy}
@@ -150,7 +144,6 @@ export function KssPlayerCard({
                         <Pressable
                           style={styles.remove}
                           onPress={() => {
-                            hapticTap();
                             onRemove(track.id);
                           }}
                           disabled={busy}
