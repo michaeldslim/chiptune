@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <stdlib.h>
 
+#include "kss_play.h"
 #include "kss_render.h"
 
 JNIEXPORT jint JNICALL
@@ -66,4 +67,67 @@ Java_expo_modules_kssplayer_KssPlayerModule_nativeScanSongs(
   }
   (*env)->ReleaseIntArrayElements(env, out, values, 0);
   return out;
+}
+
+JNIEXPORT jint JNICALL
+Java_expo_modules_kssplayer_KssPlayerModule_nativePlayOpen(
+    JNIEnv *env,
+    jobject thiz,
+    jstring kss_path,
+    jstring mode,
+    jint song,
+    jint duration_ms) {
+  const char *kss;
+  const char *mix;
+  int result;
+
+  (void)thiz;
+  if (!kss_path || !mode) return KSS_RENDER_IO;
+  kss = (*env)->GetStringUTFChars(env, kss_path, NULL);
+  mix = (*env)->GetStringUTFChars(env, mode, NULL);
+  if (!kss || !mix) {
+    if (kss) (*env)->ReleaseStringUTFChars(env, kss_path, kss);
+    if (mix) (*env)->ReleaseStringUTFChars(env, mode, mix);
+    return KSS_RENDER_IO;
+  }
+  result = kss_play_open(kss, mix, song, duration_ms);
+  (*env)->ReleaseStringUTFChars(env, kss_path, kss);
+  (*env)->ReleaseStringUTFChars(env, mode, mix);
+  return result;
+}
+
+JNIEXPORT jint JNICALL
+Java_expo_modules_kssplayer_KssPlayerModule_nativePlayFill(
+    JNIEnv *env,
+    jobject thiz,
+    jshortArray buffer) {
+  jshort *samples;
+  jsize count;
+  int written;
+
+  (void)thiz;
+  if (!buffer) return 0;
+  count = (*env)->GetArrayLength(env, buffer);
+  samples = (*env)->GetShortArrayElements(env, buffer, NULL);
+  if (!samples) return 0;
+  written = kss_play_fill((int16_t *)samples, count);
+  (*env)->ReleaseShortArrayElements(env, buffer, samples, 0);
+  return written;
+}
+
+JNIEXPORT void JNICALL
+Java_expo_modules_kssplayer_KssPlayerModule_nativePlayClose(JNIEnv *env, jobject thiz) {
+  (void)env;
+  (void)thiz;
+  kss_play_close();
+}
+
+JNIEXPORT void JNICALL
+Java_expo_modules_kssplayer_KssPlayerModule_nativePlaySetVolume(
+    JNIEnv *env,
+    jobject thiz,
+    jfloat volume) {
+  (void)env;
+  (void)thiz;
+  kss_play_set_volume(volume);
 }

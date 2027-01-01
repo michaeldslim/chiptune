@@ -1,6 +1,10 @@
 import { NativeModule, registerWebModule } from 'expo';
 
-class KssPlayerModule extends NativeModule<{}> {
+type KssPlayerEvents = {
+  onPlaybackFinished: () => void;
+};
+
+class KssPlayerModule extends NativeModule<KssPlayerEvents> {
   displayName(): string | null {
     return null;
   }
@@ -12,6 +16,18 @@ class KssPlayerModule extends NativeModule<{}> {
   async scanSongs(): Promise<{ song: number; long: boolean }[]> {
     throw new Error('kss_engine_failed');
   }
+
+  async play(): Promise<boolean> {
+    throw new Error('kss_engine_failed');
+  }
+
+  pause(): void {}
+
+  resume(): void {}
+
+  stop(): void {}
+
+  setVolume(): void {}
 }
 
 export default registerWebModule(KssPlayerModule, 'KssPlayerModule');

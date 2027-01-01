@@ -32,6 +32,7 @@ add_library(
   SHARED
   src/main/cpp/kss_jni.c
   ../cpp/kss_render.c
+  ../cpp/kss_play.c
   ${LIBKSS_SRC}
   ${KMZ80_SRC}
 )
