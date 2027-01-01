@@ -50,6 +50,43 @@ export function kssSongsFromPlaylist(playlist: KssPlaylistEntry[]): KssSongInfo[
   }));
 }
 
+export async function playKssLive(
+  track: KssTrack,
+  mode: KssMixMode,
+  song: number,
+  durationMs: number,
+  volume: number,
+): Promise<void> {
+  const source = new File(track.uri);
+  if (!source.exists) throw new AppError('kss_missing');
+  try {
+    await KssPlayer.play(fsPath(source.uri), mode, song, durationMs, volume);
+  } catch (error) {
+    const code = errorCodeFromUnknown(error);
+    throw new AppError(code ?? 'kss_engine_failed');
+  }
+}
+
+export function pauseKssLive(): void {
+  KssPlayer.pause();
+}
+
+export function resumeKssLive(): void {
+  KssPlayer.resume();
+}
+
+export function stopKssLive(): void {
+  KssPlayer.stop();
+}
+
+export function setKssLiveVolume(volume: number): void {
+  KssPlayer.setVolume(Math.min(1, Math.max(0, volume)));
+}
+
+export function addKssPlaybackFinishedListener(listener: () => void): { remove: () => void } {
+  return KssPlayer.addListener('onPlaybackFinished', listener);
+}
+
 export async function scanKssSongs(track: KssTrack): Promise<KssSongInfo[]> {
   const source = new File(track.uri);
   if (!source.exists) throw new AppError('kss_missing');
