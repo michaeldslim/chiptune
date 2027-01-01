@@ -4,6 +4,10 @@ export function isKssFileName(name: string): boolean {
   return /\.kssx?$/i.test(name.trim());
 }
 
+export function isM3uFileName(name: string): boolean {
+  return /\.m3u8?$/i.test(name.trim());
+}
+
 export function kssTitleFromFileName(name: string): string {
   return name.replace(/\.kssx?$/i, '').trim() || name;
 }

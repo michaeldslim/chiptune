@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { KssSongInfo } from '../audio/kssEngine';
+import { kssSongsFromPlaylist, type KssSongInfo } from '../audio/kssEngine';
 import type { KssMixMode } from '../audio/kssFormat';
 import { useI18n } from '../i18n/I18nProvider';
 import type { KssTrack } from '../kss/kssLibrary';
@@ -91,6 +91,7 @@ export function KssPlayerCard({
           >
             <Text style={styles.addBtnText}>{t('kss.add')}</Text>
           </Pressable>
+          <Text style={styles.hint}>{t('kss.addHint')}</Text>
 
           {status ? <Text style={styles.status}>{status}</Text> : null}
 
@@ -103,11 +104,18 @@ export function KssPlayerCard({
               const isActive = playing?.id === track.id;
               const open = openId === track.id || isActive;
               const mode = modeById[track.id] ?? playing?.mode ?? 'all';
-              const songs = songsById[track.id];
+              const playlistSongs = track.playlist?.length
+                ? kssSongsFromPlaylist(track.playlist)
+                : null;
+              const songs = Array.isArray(songsById[track.id])
+                ? songsById[track.id]
+                : (playlistSongs ?? songsById[track.id]);
               const songInfos = Array.isArray(songs) ? songs : [];
+              const hasPlaylist = !!playlistSongs || songInfos.some((item) => !!item.title);
               const showAll = !!showAllById[track.id];
               const longSongs = songInfos.filter((item) => item.long);
-              const visibleSongs = showAll || longSongs.length === 0 ? songInfos : longSongs;
+              const visibleSongs =
+                hasPlaylist || showAll || longSongs.length === 0 ? songInfos : longSongs;
               return (
                 <View key={track.id} style={styles.item}>
                   <Pressable
@@ -141,7 +149,9 @@ export function KssPlayerCard({
                           );
                         })}
                       </View>
-                      <Text style={styles.bodyHint}>{t('kss.songHint')}</Text>
+                      <Text style={styles.bodyHint}>
+                        {hasPlaylist ? t('kss.playlistHint') : t('kss.songHint')}
+                      </Text>
                       {songs === 'loading' || songs === undefined ? (
                         <Text style={styles.bodyHint}>{t('kss.songScanning')}</Text>
                       ) : songs === 'error' ? (
@@ -150,28 +160,30 @@ export function KssPlayerCard({
                         <Text style={styles.bodyHint}>{t('kss.songEmpty')}</Text>
                       ) : (
                         <>
-                          <View style={styles.songFilterRow}>
-                            <Text style={styles.bodyHint}>
-                              {t('kss.songCount', {
-                                shown: visibleSongs.length,
-                                total: songInfos.length,
-                              })}
-                            </Text>
-                            {longSongs.length > 0 && longSongs.length < songInfos.length ? (
-                              <Pressable
-                                onPress={() => {
-                                  setShowAllById((prev) => ({
-                                    ...prev,
-                                    [track.id]: !showAll,
-                                  }));
-                                }}
-                              >
-                                <Text style={styles.filterToggle}>
-                                  {showAll ? t('kss.songShowLong') : t('kss.songShowAll')}
-                                </Text>
-                              </Pressable>
-                            ) : null}
-                          </View>
+                          {hasPlaylist ? null : (
+                            <View style={styles.songFilterRow}>
+                              <Text style={styles.bodyHint}>
+                                {t('kss.songCount', {
+                                  shown: visibleSongs.length,
+                                  total: songInfos.length,
+                                })}
+                              </Text>
+                              {longSongs.length > 0 && longSongs.length < songInfos.length ? (
+                                <Pressable
+                                  onPress={() => {
+                                    setShowAllById((prev) => ({
+                                      ...prev,
+                                      [track.id]: !showAll,
+                                    }));
+                                  }}
+                                >
+                                  <Text style={styles.filterToggle}>
+                                    {showAll ? t('kss.songShowLong') : t('kss.songShowAll')}
+                                  </Text>
+                                </Pressable>
+                              ) : null}
+                            </View>
+                          )}
                           {visibleSongs.map((item) => {
                             const rowActive =
                               isActive && playing?.mode === mode && playing?.song === item.song;
@@ -187,7 +199,28 @@ export function KssPlayerCard({
                                 style={[styles.playlistRow, rowActive && styles.mixChipActive]}
                               >
                                 <Text style={styles.playlistSong}>{item.song}</Text>
-                                <View style={styles.playlistTitle} />
+                                {item.title ? (
+                                  <Text
+                                    style={[
+                                      styles.playlistTitle,
+                                      rowActive && styles.mixChipTextActive,
+                                    ]}
+                                  >
+                                    {item.title}
+                                  </Text>
+                                ) : (
+                                  <View style={styles.playlistTitle} />
+                                )}
+                                {item.duration ? (
+                                  <Text
+                                    style={[
+                                      styles.playlistDuration,
+                                      rowActive && styles.mixChipTextActive,
+                                    ]}
+                                  >
+                                    {item.duration}
+                                  </Text>
+                                ) : null}
                                 <Pressable
                                   style={[
                                     styles.rowPlay,
@@ -295,6 +328,7 @@ function createStyles(colors: ThemeColors) {
     },
     playlistSong: { color: colors.textDim, fontWeight: '700', fontSize: 12, minWidth: 28 },
     playlistTitle: { color: colors.text, fontWeight: '700', fontSize: 12, flex: 1 },
+    playlistDuration: { color: colors.textDim, fontWeight: '700', fontSize: 12 },
     rowPlay: {
       minWidth: 36,
       alignItems: 'center',

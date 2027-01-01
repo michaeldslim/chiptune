@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import KssPlayer from '../../modules/kss-player';
 import { AppError, type ErrorCode } from '../i18n/AppError';
 import type { KssTrack } from '../kss/kssLibrary';
+import type { KssPlaylistEntry } from '../kss/kssPlaylist';
 import type { KssMixMode } from './kssFormat';
 
 const KSS_ERROR_CODES: ErrorCode[] = [
@@ -31,7 +32,23 @@ function errorCodeFromUnknown(error: unknown): ErrorCode | null {
   return null;
 }
 
-export type KssSongInfo = { song: number; long: boolean };
+export type KssSongInfo = {
+  song: number;
+  long: boolean;
+  title?: string;
+  duration?: string;
+  durationMs?: number;
+};
+
+export function kssSongsFromPlaylist(playlist: KssPlaylistEntry[]): KssSongInfo[] {
+  return playlist.map((entry) => ({
+    song: entry.song,
+    long: true,
+    title: entry.title,
+    duration: entry.duration,
+    durationMs: entry.durationMs,
+  }));
+}
 
 export async function scanKssSongs(track: KssTrack): Promise<KssSongInfo[]> {
   const source = new File(track.uri);

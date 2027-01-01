@@ -19,7 +19,8 @@ export type ErrorCode =
   | 'kss_engine_failed'
   | 'kss_render_failed'
   | 'kss_silent'
-  | 'kss_pick_failed';
+  | 'kss_pick_failed'
+  | 'kss_playlist_unmatched';
 
 export class AppError extends Error {
   readonly code: ErrorCode;

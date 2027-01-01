@@ -18,7 +18,7 @@ import { MelodyEditor } from '../components/MelodyEditor';
 import { PresetPicker } from '../components/PresetPicker';
 import { PreviewVolumeBar } from '../components/PreviewVolumeBar';
 import { ProgressionAccordion } from '../components/ProgressionAccordion';
-import { scanKssSongs, type KssSongInfo } from '../audio/kssEngine';
+import { kssSongsFromPlaylist, scanKssSongs, type KssSongInfo } from '../audio/kssEngine';
 import type { KssMixMode } from '../audio/kssFormat';
 import type { ChiptunePresetId, ChordEvent, NoteEvent } from '../audio/types';
 import {
@@ -137,11 +137,13 @@ export function CreateScreen() {
     const current = playingKssRef.current;
     if (!current) return;
     const track = kssTracksRef.current.find((item) => item.id === current.id);
+    const songLabel =
+      track?.playlist?.find((entry) => entry.song === current.song)?.title ?? String(current.song);
     stopPlayback(player);
     setPlayingKss(null);
     setKssPaused(false);
     if (track) {
-      showStatus('kss.finished', { name: track.name, song: current.song });
+      showStatus('kss.finished', { name: track.name, song: songLabel });
     }
   }, [player, playerStatus.didJustFinish, showStatus]);
 
@@ -149,7 +151,22 @@ export function CreateScreen() {
     let cancelled = false;
     void loadKssLibrary().then((tracks) => {
       if (!cancelled) {
-        setKssTracks((current) => (current.length > 0 ? current : tracks));
+        setKssTracks((current) => {
+          if (current.length === 0) return tracks;
+          return current.map((track) => {
+            const loaded = tracks.find((item) => item.id === track.id);
+            return loaded ? { ...track, playlist: loaded.playlist ?? track.playlist } : track;
+          });
+        });
+        setKssSongsById((current) => {
+          const next = { ...current };
+          for (const track of tracks) {
+            if (!track.playlist?.length) continue;
+            next[track.id] = kssSongsFromPlaylist(track.playlist);
+            kssSongScanRef.current.add(track.id);
+          }
+          return next;
+        });
       }
     });
     return () => {
@@ -303,15 +320,38 @@ export function CreateScreen() {
     async (trackId: string) => {
       const track = kssTracks.find((item) => item.id === trackId);
       if (!track) return;
+      const playlist = track.playlist;
+      if (playlist?.length) {
+        kssSongScanRef.current.add(trackId);
+        setKssSongsById((current) => ({
+          ...current,
+          [trackId]: kssSongsFromPlaylist(playlist),
+        }));
+        return;
+      }
       if (kssSongScanRef.current.has(trackId)) return;
       kssSongScanRef.current.add(trackId);
       setKssSongsById((current) => ({ ...current, [trackId]: 'loading' }));
       try {
         const songs = await scanKssSongs(track);
-        setKssSongsById((current) => ({ ...current, [trackId]: songs }));
+        setKssSongsById((current) => {
+          const latest = current[trackId];
+          if (
+            Array.isArray(latest) &&
+            latest.some((item) => item.title) &&
+            !songs.some((item) => item.title)
+          ) {
+            return current;
+          }
+          return { ...current, [trackId]: songs };
+        });
       } catch {
         kssSongScanRef.current.delete(trackId);
-        setKssSongsById((current) => ({ ...current, [trackId]: 'error' }));
+        setKssSongsById((current) => {
+          const latest = current[trackId];
+          if (Array.isArray(latest) && latest.some((item) => item.title)) return current;
+          return { ...current, [trackId]: 'error' };
+        });
       }
     },
     [kssTracks],
@@ -326,13 +366,15 @@ export function CreateScreen() {
         showError(new AppError('kss_missing'));
         return;
       }
+      const songLabel =
+        track.playlist?.find((entry) => entry.song === song)?.title ?? String(song);
 
       if (sameTrack && isPlaying) {
         pausePlayback(player);
         setKssPaused(true);
         showStatus('kss.paused', {
           name: track.name,
-          song,
+          song: songLabel,
           mode: t(`kss.mix.${mode}`),
         });
         return;
@@ -344,7 +386,7 @@ export function CreateScreen() {
           setKssPaused(false);
           showStatus('kss.playing', {
             name: track.name,
-            song,
+            song: songLabel,
             mode: t(`kss.mix.${mode}`),
           });
         } catch (e) {
@@ -368,7 +410,7 @@ export function CreateScreen() {
         setKssPaused(false);
         showStatus('kss.playing', {
           name: track.name,
-          song,
+          song: songLabel,
           mode: t(`kss.mix.${mode}`),
         });
       } catch (e) {
@@ -397,11 +439,21 @@ export function CreateScreen() {
     setBusy(true);
     clearStatus();
     try {
-      const before = kssTracks.length;
       const next = await pickKssFiles(kssTracks);
-      setKssTracks(next);
-      const added = next.length - before;
-      if (added > 0) showStatus('kss.added', { count: added });
+      setKssTracks(next.tracks);
+      for (const track of next.tracks) {
+        if (track.playlist?.length) kssSongScanRef.current.add(track.id);
+      }
+      setKssSongsById((current) => {
+        const copy = { ...current };
+        for (const track of next.tracks) {
+          if (!track.playlist?.length) continue;
+          copy[track.id] = kssSongsFromPlaylist(track.playlist);
+        }
+        return copy;
+      });
+      if (next.added > 0) showStatus('kss.added', { count: next.added });
+      else if (next.playlists > 0) showStatus('kss.playlistAdded', { count: next.playlists });
     } catch (e) {
       showError(e instanceof AppError ? e : new AppError('kss_pick_failed'));
     } finally {
