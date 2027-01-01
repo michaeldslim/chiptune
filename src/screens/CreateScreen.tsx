@@ -21,9 +21,7 @@ import { ProgressionAccordion } from '../components/ProgressionAccordion';
 import {
   addKssPlaybackFinishedListener,
   kssSongsFromPlaylist,
-  pauseKssLive,
   playKssLive,
-  resumeKssLive,
   scanKssSongs,
   setKssLiveVolume,
   stopKssLive,
@@ -94,14 +92,12 @@ export function CreateScreen() {
   const [kssSongsById, setKssSongsById] = useState<
     Record<string, KssSongInfo[] | 'loading' | 'error'>
   >({});
-  const [kssPaused, setKssPaused] = useState(false);
   const [previewVolume, setPreviewVolume] = useState(DEFAULT_PREVIEW_VOLUME);
   const [kssVolume, setKssVolume] = useState(DEFAULT_PREVIEW_VOLUME);
   const renderCacheRef = useRef(new Map<string, string>());
   const humHoldingRef = useRef(false);
   const kssSongScanRef = useRef(new Set<string>());
   const playingKssRef = useRef(playingKss);
-  const kssPausedRef = useRef(kssPaused);
   const kssTracksRef = useRef(kssTracks);
 
   const { startHum, stopHum, liveMidi, isCapturing, error: captureError } = useHumCapture();
@@ -130,17 +126,15 @@ export function CreateScreen() {
 
   const player = useAudioPlayer(null);
   const playerStatus = useAudioPlayerStatus(player);
-  const isPlaying = playerStatus.playing || (!!playingKss && !kssPaused);
+  const isPlaying = playerStatus.playing || !!playingKss;
 
   useEffect(() => {
     playingKssRef.current = playingKss;
-    kssPausedRef.current = kssPaused;
     kssTracksRef.current = kssTracks;
-  }, [playingKss, kssPaused, kssTracks]);
+  }, [playingKss, kssTracks]);
 
   useEffect(() => {
     const sub = addKssPlaybackFinishedListener(() => {
-      if (kssPausedRef.current) return;
       const current = playingKssRef.current;
       if (!current) return;
       const track = kssTracksRef.current.find((item) => item.id === current.id);
@@ -148,7 +142,6 @@ export function CreateScreen() {
         track?.playlist?.find((entry) => entry.song === current.song)?.title ?? String(current.song);
       stopKssLive();
       setPlayingKss(null);
-      setKssPaused(false);
       if (track) {
         showStatus('kss.finished', { name: track.name, song: songLabel });
       }
@@ -210,7 +203,6 @@ export function CreateScreen() {
     stopKssLive();
     stopPlayback(player);
     setPlayingKss(null);
-    setKssPaused(false);
     showStatus('status.previewStopped');
   }, [player, showStatus]);
 
@@ -256,7 +248,6 @@ export function CreateScreen() {
         stopKssLive();
         await playUriLoop(player, uri, previewVolume);
         setPlayingKss(null);
-        setKssPaused(false);
         showStatus('status.playingLoop', {
           preset: CHIP_PRESETS[presetId].label,
           sec: LOOP_DURATION_SEC,
@@ -292,7 +283,6 @@ export function CreateScreen() {
         stopKssLive();
         await playUriLoop(player, uri, previewVolume);
         setPlayingKss(null);
-        setKssPaused(false);
         showStatus('status.playingChords', {
           preset: CHIP_PRESETS[presetId].label,
           sec: LOOP_DURATION_SEC,
@@ -382,30 +372,13 @@ export function CreateScreen() {
       const songLabel =
         track.playlist?.find((entry) => entry.song === song)?.title ?? String(song);
 
-      if (sameTrack && playingKss && !kssPaused) {
-        pauseKssLive();
-        setKssPaused(true);
-        showStatus('kss.paused', {
+      if (sameTrack && playingKss) {
+        stopKssLive();
+        setPlayingKss(null);
+        showStatus('kss.stopped', {
           name: track.name,
           song: songLabel,
-          mode: t(`kss.mix.${mode}`),
         });
-        return;
-      }
-
-      if (sameTrack && kssPaused) {
-        try {
-          await preparePlaybackMode();
-          resumeKssLive();
-          setKssPaused(false);
-          showStatus('kss.playing', {
-            name: track.name,
-            song: songLabel,
-            mode: t(`kss.mix.${mode}`),
-          });
-        } catch (e) {
-          showError(e);
-        }
         return;
       }
 
@@ -417,7 +390,6 @@ export function CreateScreen() {
         await preparePlaybackMode();
         await playKssLive(track, mode, song, durationMs, kssVolume);
         setPlayingKss({ id: track.id, mode, song });
-        setKssPaused(false);
         showStatus('kss.playing', {
           name: track.name,
           song: songLabel,
@@ -426,14 +398,12 @@ export function CreateScreen() {
       } catch (e) {
         stopKssLive();
         setPlayingKss(null);
-        setKssPaused(false);
         showError(e);
       } finally {
         setBusy(false);
       }
     },
     [
-      kssPaused,
       playingKss,
       kssTracks,
       player,
@@ -631,7 +601,6 @@ export function CreateScreen() {
       <KssPlayerCard
         tracks={kssTracks}
         playing={playingKss}
-        paused={kssPaused}
         busy={busy || isCapturing}
         status={statusText}
         volume={kssVolume}
@@ -695,7 +664,6 @@ export function CreateScreen() {
               stopKssLive();
               stopPlayback(player);
               setPlayingKss(null);
-              setKssPaused(false);
             })();
           }}
           onPressOut={() => {

@@ -20,7 +20,6 @@ type SongState = KssSongInfo[] | 'loading' | 'error';
 type Props = {
   tracks: KssTrack[];
   playing: PlayingKss | null;
-  paused: boolean;
   busy: boolean;
   status?: string | null;
   volume: number;
@@ -37,7 +36,6 @@ const MIX_MODES: KssMixMode[] = ['all', 'psg', 'scc'];
 export function KssPlayerCard({
   tracks,
   playing,
-  paused,
   busy,
   status,
   volume,
@@ -186,12 +184,7 @@ export function KssPlayerCard({
                           {visibleSongs.map((item) => {
                             const rowActive =
                               isActive && playing?.mode === mode && playing?.song === item.song;
-                            const rowPaused = rowActive && paused;
-                            const playLabel = rowActive
-                              ? rowPaused
-                                ? t('common.resume')
-                                : t('common.pause')
-                              : t('common.listen');
+                            const playLabel = rowActive ? t('common.stop') : t('common.listen');
                             return (
                               <View
                                 key={item.song}
@@ -221,10 +214,7 @@ export function KssPlayerCard({
                                   </Text>
                                 ) : null}
                                 <Pressable
-                                  style={[
-                                    styles.rowPlay,
-                                    rowActive && !rowPaused && styles.rowPlayActive,
-                                  ]}
+                                  style={[styles.rowPlay, rowActive && styles.rowPlayActive]}
                                   onPress={() => {
                                     onPlay(track.id, mode, item.song);
                                   }}
@@ -232,7 +222,7 @@ export function KssPlayerCard({
                                   accessibilityLabel={playLabel}
                                 >
                                   <Text style={styles.rowPlayText}>
-                                    {rowActive && !rowPaused ? '❚❚' : '▶'}
+                                    {rowActive ? '■' : '▶'}
                                   </Text>
                                 </Pressable>
                               </View>
