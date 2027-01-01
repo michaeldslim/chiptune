@@ -11,7 +11,8 @@ enum { KSS_PLAY_SAMPLE_RATE = 44100 };
 enum { KSS_PLAY_DEFAULT_MAX_MS = 45000 };
 
 /* Open one song for live PCM fill.
- * duration_ms > 0: play that long, or stop earlier if the song ends.
+ * duration_ms > 0: play that long. Driver stop still ends the song.
+ * Mid-song silence does not cut a timed track.
  * duration_ms <= 0: stop on song end, one loop, or the default cap. */
 int kss_play_open(const char *kss_path, const char *mode, int song, int duration_ms);
 int kss_play_fill(int16_t *out, int samples);

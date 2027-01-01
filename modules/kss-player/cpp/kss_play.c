@@ -179,7 +179,9 @@ int kss_play_open(const char *kss_path, const char *mode, int song, int duration
   KSSPLAY_set_device_quality(player, KSS_DEVICE_PSG, 1);
   KSSPLAY_set_device_quality(player, KSS_DEVICE_SCC, 1);
   KSSPLAY_set_device_quality(player, KSS_DEVICE_OPLL, 1);
-  KSSPLAY_set_silent_limit(player, SILENT_LIMIT_MS);
+  /* Timed playlist tracks keep playing through rests. Untimed tracks still
+   * use silence as a song-end signal. */
+  KSSPLAY_set_silent_limit(player, duration_ms > 0 ? 0 : SILENT_LIMIT_MS);
 
   max_ms = duration_ms > 0 ? duration_ms : KSS_PLAY_DEFAULT_MAX_MS;
 
