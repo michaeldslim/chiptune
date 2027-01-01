@@ -189,7 +189,7 @@ int kss_play_open(const char *kss_path, const char *mode, int song, int duration
   g_player = player;
   g_played = 0;
   g_duration_ms = duration_ms > 0 ? duration_ms : 0;
-  g_max_samples = (uint32_t)((KSS_PLAY_SAMPLE_RATE * (uint32_t)max_ms) / 1000);
+  g_max_samples = (uint32_t)(((uint64_t)KSS_PLAY_SAMPLE_RATE * (uint32_t)max_ms) / 1000);
   if (g_max_samples == 0) g_max_samples = 1;
   g_open = 1;
   result = KSS_RENDER_OK;
