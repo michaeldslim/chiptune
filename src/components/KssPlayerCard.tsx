@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { kssSongsFromPlaylist, type KssSongInfo } from '../audio/kssEngine';
 import type { KssMixMode } from '../audio/kssFormat';
@@ -104,7 +104,7 @@ export function KssPlayerCard({
             label={t('kss.volume')}
             trailing={
               <Pressable
-                style={[styles.loopToggle, loop && styles.mixChipActive]}
+                style={[styles.loopToggle, loop && styles.loopToggleActive]}
                 onPress={() => onLoopChange(!loop)}
                 disabled={busy}
                 accessibilityRole="button"
@@ -112,7 +112,7 @@ export function KssPlayerCard({
                 accessibilityLabel={t('kss.loop')}
                 hitSlop={8}
               >
-                <RepeatLoopIcon color={loop ? colors.accent : colors.textDim} />
+                <RepeatLoopIcon active={loop} color={loop ? colors.accent : colors.textDim} />
               </Pressable>
             }
           />
@@ -276,60 +276,98 @@ export function KssPlayerCard({
   );
 }
 
-function RepeatLoopIcon({ color }: { color: string }) {
+function RepeatLoopIcon({ active, color }: { active: boolean; color: string }) {
+  const spin = useMemo(() => new Animated.Value(0), []);
+
+  useEffect(() => {
+    if (!active) {
+      spin.stopAnimation();
+      spin.setValue(0);
+      return;
+    }
+    const animation = Animated.loop(
+      Animated.timing(spin, {
+        toValue: 1,
+        duration: 2000,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [active, spin]);
+
+  const rotate = spin.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
   return (
     <View style={repeatIcon.wrap}>
-      <View style={[repeatIcon.topTrack, { borderColor: color }]} />
-      <View style={[repeatIcon.arrowRight, { borderLeftColor: color }]} />
-      <View style={[repeatIcon.bottomTrack, { borderColor: color }]} />
-      <View style={[repeatIcon.arrowLeft, { borderRightColor: color }]} />
+      <Animated.View style={[repeatIcon.glyph, active && { transform: [{ rotate }] }]}>
+        <View style={[repeatIcon.topArc, { borderColor: color }]} />
+        <View style={[repeatIcon.bottomArc, { borderColor: color }]} />
+        <View style={[repeatIcon.arrowTop, { borderLeftColor: color }]} />
+        <View style={[repeatIcon.arrowBottom, { borderRightColor: color }]} />
+      </Animated.View>
     </View>
   );
 }
 
+const REPEAT_SIZE = 18;
+const REPEAT_RADIUS = REPEAT_SIZE / 2;
+const REPEAT_STROKE = 1.6;
+
 const repeatIcon = StyleSheet.create({
-  wrap: { width: 22, height: 14 },
-  topTrack: {
+  wrap: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
+  glyph: { width: REPEAT_SIZE, height: REPEAT_SIZE },
+  topArc: {
     position: 'absolute',
-    top: 1,
-    left: 3,
-    right: 5,
-    height: 6,
-    borderTopWidth: 1.6,
-    borderRightWidth: 1.6,
-    borderTopRightRadius: 6,
+    top: 0,
+    left: 0,
+    width: REPEAT_SIZE,
+    height: REPEAT_RADIUS,
+    borderTopLeftRadius: REPEAT_RADIUS,
+    borderTopRightRadius: REPEAT_RADIUS,
+    borderTopWidth: REPEAT_STROKE,
+    borderLeftWidth: REPEAT_STROKE,
+    borderRightWidth: REPEAT_STROKE,
+    borderBottomWidth: 0,
   },
-  bottomTrack: {
+  bottomArc: {
     position: 'absolute',
-    bottom: 1,
-    left: 5,
-    right: 3,
-    height: 6,
-    borderBottomWidth: 1.6,
-    borderLeftWidth: 1.6,
-    borderBottomLeftRadius: 6,
+    bottom: 0,
+    left: 0,
+    width: REPEAT_SIZE,
+    height: REPEAT_RADIUS,
+    borderBottomLeftRadius: REPEAT_RADIUS,
+    borderBottomRightRadius: REPEAT_RADIUS,
+    borderBottomWidth: REPEAT_STROKE,
+    borderLeftWidth: REPEAT_STROKE,
+    borderRightWidth: REPEAT_STROKE,
+    borderTopWidth: 0,
   },
-  arrowRight: {
+  arrowTop: {
     position: 'absolute',
-    top: 3.5,
-    right: 0,
+    top: REPEAT_RADIUS - 3.2,
+    right: -1,
     width: 0,
     height: 0,
-    borderTopWidth: 3.5,
-    borderBottomWidth: 3.5,
-    borderLeftWidth: 5,
+    borderTopWidth: 3.2,
+    borderBottomWidth: 3.2,
+    borderLeftWidth: 4.5,
     borderTopColor: 'transparent',
     borderBottomColor: 'transparent',
   },
-  arrowLeft: {
+  arrowBottom: {
     position: 'absolute',
-    bottom: 3.5,
-    left: 0,
+    bottom: REPEAT_RADIUS - 3.2,
+    left: -1,
     width: 0,
     height: 0,
-    borderTopWidth: 3.5,
-    borderBottomWidth: 3.5,
-    borderRightWidth: 5,
+    borderTopWidth: 3.2,
+    borderBottomWidth: 3.2,
+    borderRightWidth: 4.5,
     borderTopColor: 'transparent',
     borderBottomColor: 'transparent',
   },
@@ -419,6 +457,12 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 8,
       alignItems: 'center',
       justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: 'transparent',
+    },
+    loopToggleActive: {
+      borderColor: colors.accent,
+      backgroundColor: colors.elevated,
     },
     mixRow: { flexDirection: 'row', gap: 6 },
     mixChip: {

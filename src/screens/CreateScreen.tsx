@@ -95,7 +95,7 @@ export function CreateScreen() {
   >({});
   const [previewVolume, setPreviewVolume] = useState(DEFAULT_PREVIEW_VOLUME);
   const [kssVolume, setKssVolume] = useState(DEFAULT_PREVIEW_VOLUME);
-  const [kssLoop, setKssLoop] = useState(true);
+  const [kssLoop, setKssLoop] = useState(false);
   const renderCacheRef = useRef(new Map<string, string>());
   const humHoldingRef = useRef(false);
   const kssSongScanRef = useRef(new Set<string>());
