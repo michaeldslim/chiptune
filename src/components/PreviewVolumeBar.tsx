@@ -1,4 +1,5 @@
 import Slider from '@react-native-community/slider';
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useI18n } from '../i18n/I18nProvider';
@@ -10,9 +11,10 @@ type Props = {
   value: number;
   onChange: (value: number) => void;
   label?: string;
+  trailing?: ReactNode;
 };
 
-export function PreviewVolumeBar({ value, onChange, label }: Props) {
+export function PreviewVolumeBar({ value, onChange, label, trailing }: Props) {
   const { t } = useI18n();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -21,7 +23,10 @@ export function PreviewVolumeBar({ value, onChange, label }: Props) {
     <View style={styles.wrap}>
       <View style={styles.header}>
         <Text style={styles.label}>{label ?? t('volume.label')}</Text>
-        <Text style={styles.pct}>{Math.round(value * 100)}%</Text>
+        <View style={styles.headerRight}>
+          <Text style={styles.pct}>{Math.round(value * 100)}%</Text>
+          {trailing}
+        </View>
       </View>
       <Slider
         style={styles.slider}
@@ -53,6 +58,12 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'space-between',
       marginBottom: 0,
+      gap: 8,
+    },
+    headerRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
     },
     label: { color: colors.text, fontWeight: '700', fontSize: 13 },
     pct: { color: colors.textDim, fontWeight: '600', fontSize: 12 },
