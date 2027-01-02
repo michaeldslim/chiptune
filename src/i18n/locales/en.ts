@@ -90,6 +90,7 @@ export const en: Translations = {
     added: 'Added {{count}} KSS file(s)',
     playlistAdded: 'Attached {{count}} playlist(s)',
     volume: 'KSS volume',
+    loop: 'Loop',
     mix: {
       all: 'All',
       psg: 'PSG',

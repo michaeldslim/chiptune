@@ -56,11 +56,12 @@ export async function playKssLive(
   song: number,
   durationMs: number,
   volume: number,
+  loop: boolean,
 ): Promise<void> {
   const source = new File(track.uri);
   if (!source.exists) throw new AppError('kss_missing');
   try {
-    await KssPlayer.play(fsPath(source.uri), mode, song, durationMs, volume);
+    await KssPlayer.play(fsPath(source.uri), mode, song, durationMs, volume, loop);
   } catch (error) {
     const code = errorCodeFromUnknown(error);
     throw new AppError(code ?? 'kss_engine_failed');
@@ -81,6 +82,10 @@ export function stopKssLive(): void {
 
 export function setKssLiveVolume(volume: number): void {
   KssPlayer.setVolume(Math.min(1, Math.max(0, volume)));
+}
+
+export function setKssLiveLoop(loop: boolean): void {
+  KssPlayer.setLoop(loop);
 }
 
 export function addKssPlaybackFinishedListener(listener: () => void): { remove: () => void } {

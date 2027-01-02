@@ -89,6 +89,7 @@ export const ko = {
     added: 'KSS {{count}}개를 목록에 넣었습니다',
     playlistAdded: '플레이리스트 {{count}}개를 붙였습니다',
     volume: 'KSS 볼륨',
+    loop: '루프',
     mix: {
       all: '전체',
       psg: 'PSG',

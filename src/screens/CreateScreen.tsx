@@ -23,6 +23,7 @@ import {
   kssSongsFromPlaylist,
   playKssLive,
   scanKssSongs,
+  setKssLiveLoop,
   setKssLiveVolume,
   stopKssLive,
   type KssSongInfo,
@@ -94,6 +95,7 @@ export function CreateScreen() {
   >({});
   const [previewVolume, setPreviewVolume] = useState(DEFAULT_PREVIEW_VOLUME);
   const [kssVolume, setKssVolume] = useState(DEFAULT_PREVIEW_VOLUME);
+  const [kssLoop, setKssLoop] = useState(true);
   const renderCacheRef = useRef(new Map<string, string>());
   const humHoldingRef = useRef(false);
   const kssSongScanRef = useRef(new Set<string>());
@@ -189,6 +191,14 @@ export function CreateScreen() {
     (value: number) => {
       setKssVolume(value);
       if (playingKss) setKssLiveVolume(value);
+    },
+    [playingKss],
+  );
+
+  const onKssLoopChange = useCallback(
+    (loop: boolean) => {
+      setKssLoop(loop);
+      if (playingKss) setKssLiveLoop(loop);
     },
     [playingKss],
   );
@@ -388,7 +398,7 @@ export function CreateScreen() {
         const durationMs = track.playlist?.find((entry) => entry.song === song)?.durationMs ?? 0;
         stopPlayback(player);
         await preparePlaybackMode();
-        await playKssLive(track, mode, song, durationMs, kssVolume);
+        await playKssLive(track, mode, song, durationMs, kssVolume, kssLoop);
         setPlayingKss({ id: track.id, mode, song });
         showStatus('kss.playing', {
           name: track.name,
@@ -408,6 +418,7 @@ export function CreateScreen() {
       kssTracks,
       player,
       kssVolume,
+      kssLoop,
       t,
       showStatus,
       clearStatus,
@@ -604,11 +615,13 @@ export function CreateScreen() {
         busy={busy || isCapturing}
         status={statusText}
         volume={kssVolume}
+        loop={kssLoop}
         songsById={kssSongsById}
         onAdd={() => void addKssFiles()}
         onPlay={(id, mode, song) => void playKss(id, mode, song)}
         onRemove={(id) => void deleteKssTrack(id)}
         onVolumeChange={onKssVolumeChange}
+        onLoopChange={onKssLoopChange}
         onNeedSongs={loadKssSongs}
       />
 

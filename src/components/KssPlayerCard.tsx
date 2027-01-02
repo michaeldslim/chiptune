@@ -6,6 +6,7 @@ import type { KssMixMode } from '../audio/kssFormat';
 import { useI18n } from '../i18n/I18nProvider';
 import type { KssTrack } from '../kss/kssLibrary';
 import type { ThemeColors } from '../theme/themes';
+import { useTheme } from '../theme/ThemeProvider';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import { PreviewVolumeBar } from './PreviewVolumeBar';
 
@@ -23,11 +24,13 @@ type Props = {
   busy: boolean;
   status?: string | null;
   volume: number;
+  loop: boolean;
   songsById: Record<string, SongState>;
   onAdd: () => void;
   onPlay: (id: string, mode: KssMixMode, song: number) => void;
   onRemove: (id: string) => void;
   onVolumeChange: (value: number) => void;
+  onLoopChange: (loop: boolean) => void;
   onNeedSongs: (id: string) => void | Promise<void>;
 };
 
@@ -39,14 +42,17 @@ export function KssPlayerCard({
   busy,
   status,
   volume,
+  loop,
   songsById,
   onAdd,
   onPlay,
   onRemove,
   onVolumeChange,
+  onLoopChange,
   onNeedSongs,
 }: Props) {
   const { t } = useI18n();
+  const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [cardOpen, setCardOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -92,7 +98,24 @@ export function KssPlayerCard({
 
           {status ? <Text style={styles.status}>{status}</Text> : null}
 
-          <PreviewVolumeBar value={volume} onChange={onVolumeChange} label={t('kss.volume')} />
+          <PreviewVolumeBar
+            value={volume}
+            onChange={onVolumeChange}
+            label={t('kss.volume')}
+            trailing={
+              <Pressable
+                style={[styles.loopToggle, loop && styles.mixChipActive]}
+                onPress={() => onLoopChange(!loop)}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityState={{ selected: loop }}
+                accessibilityLabel={t('kss.loop')}
+                hitSlop={8}
+              >
+                <RepeatLoopIcon color={loop ? colors.accent : colors.textDim} />
+              </Pressable>
+            }
+          />
 
           {tracks.length === 0 ? (
             <Text style={styles.empty}>{t('kss.empty')}</Text>
@@ -253,6 +276,65 @@ export function KssPlayerCard({
   );
 }
 
+function RepeatLoopIcon({ color }: { color: string }) {
+  return (
+    <View style={repeatIcon.wrap}>
+      <View style={[repeatIcon.topTrack, { borderColor: color }]} />
+      <View style={[repeatIcon.arrowRight, { borderLeftColor: color }]} />
+      <View style={[repeatIcon.bottomTrack, { borderColor: color }]} />
+      <View style={[repeatIcon.arrowLeft, { borderRightColor: color }]} />
+    </View>
+  );
+}
+
+const repeatIcon = StyleSheet.create({
+  wrap: { width: 22, height: 14 },
+  topTrack: {
+    position: 'absolute',
+    top: 1,
+    left: 3,
+    right: 5,
+    height: 6,
+    borderTopWidth: 1.6,
+    borderRightWidth: 1.6,
+    borderTopRightRadius: 6,
+  },
+  bottomTrack: {
+    position: 'absolute',
+    bottom: 1,
+    left: 5,
+    right: 3,
+    height: 6,
+    borderBottomWidth: 1.6,
+    borderLeftWidth: 1.6,
+    borderBottomLeftRadius: 6,
+  },
+  arrowRight: {
+    position: 'absolute',
+    top: 3.5,
+    right: 0,
+    width: 0,
+    height: 0,
+    borderTopWidth: 3.5,
+    borderBottomWidth: 3.5,
+    borderLeftWidth: 5,
+    borderTopColor: 'transparent',
+    borderBottomColor: 'transparent',
+  },
+  arrowLeft: {
+    position: 'absolute',
+    bottom: 3.5,
+    left: 0,
+    width: 0,
+    height: 0,
+    borderTopWidth: 3.5,
+    borderBottomWidth: 3.5,
+    borderRightWidth: 5,
+    borderTopColor: 'transparent',
+    borderBottomColor: 'transparent',
+  },
+});
+
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: {
@@ -329,6 +411,15 @@ function createStyles(colors: ThemeColors) {
     },
     rowPlayActive: { backgroundColor: colors.danger },
     rowPlayText: { color: colors.onAccent, fontWeight: '800', fontSize: 12 },
+    loopToggle: {
+      minWidth: 32,
+      minHeight: 28,
+      paddingHorizontal: 6,
+      paddingVertical: 4,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     mixRow: { flexDirection: 'row', gap: 6 },
     mixChip: {
       paddingVertical: 6,
