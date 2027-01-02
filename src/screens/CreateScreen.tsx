@@ -64,7 +64,7 @@ type InputMode = 'hum' | 'chords';
 
 const MIN_OCTAVE = -2;
 const MAX_OCTAVE = 2;
-const DEFAULT_PREVIEW_VOLUME = 0.6;
+const DEFAULT_PREVIEW_VOLUME = 0.7;
 
 type StatusMessage = {
   key: TranslationKey;
