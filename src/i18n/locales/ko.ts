@@ -14,7 +14,7 @@ export const ko = {
     close: '닫기',
   },
   create: {
-    tagline: '흥얼 또는 코드 → 8비트 10초 BGM (숏폼용)',
+    tagline: '흥얼 또는 코드 → 8비트 10초 BGM\u00A0(숏폼용)',
     tabHum: '흥얼 ★',
     tabChords: '코드',
     octaveHint: '리드 음역을 옥타브 단위로 올리고 내립니다',

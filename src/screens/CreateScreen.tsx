@@ -593,18 +593,18 @@ export function CreateScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={styles.brandRow}>
-        <View style={styles.brandCol}>
+      <View style={styles.brandBlock}>
+        <View style={styles.brandRow}>
           <Text style={styles.brand}>Chiptune Hum</Text>
-          <Text style={styles.tagline}>{t('create.tagline')}</Text>
+          <Pressable
+            style={styles.settingsBtn}
+            onPress={() => setSettingsOpen(true)}
+            accessibilityLabel={t('create.settingsA11y')}
+          >
+            <Text style={styles.settingsIcon}>⚙</Text>
+          </Pressable>
         </View>
-        <Pressable
-          style={styles.settingsBtn}
-          onPress={() => setSettingsOpen(true)}
-          accessibilityLabel={t('create.settingsA11y')}
-        >
-          <Text style={styles.settingsIcon}>⚙</Text>
-        </Pressable>
+        <Text style={styles.tagline}>{t('create.tagline')}</Text>
       </View>
 
       {modeTabs}
@@ -764,15 +764,15 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 20, paddingBottom: 48, gap: 14 },
+  brandBlock: { gap: 4 },
   brandRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
-  brandCol: { flex: 1 },
-  brand: { color: colors.accent, fontSize: 26, fontWeight: '900', letterSpacing: 0.5 },
-  tagline: { color: colors.textDim, marginTop: 4 },
+  brand: { flex: 1, color: colors.accent, fontSize: 26, fontWeight: '900', letterSpacing: 0.5 },
+  tagline: { color: colors.textDim, fontSize: 14, lineHeight: 20 },
   settingsBtn: {
     width: 40,
     height: 40,
@@ -780,7 +780,6 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
   },
   settingsIcon: { color: colors.accent, fontSize: 22 },
   tabs: { flexDirection: 'row', gap: 8, marginTop: 4 },
