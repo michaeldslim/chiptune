@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { I18nProvider } from './i18n/I18nProvider';
+import { KssCardProvider } from './preferences/KssCardProvider';
 import { CreateScreen } from './screens/CreateScreen';
 import { ThemeProvider, useTheme } from './theme/ThemeProvider';
 
@@ -21,7 +22,9 @@ export default function App() {
     <SafeAreaProvider>
       <ThemeProvider>
         <I18nProvider>
-          <AppBody />
+          <KssCardProvider>
+            <AppBody />
+          </KssCardProvider>
         </I18nProvider>
       </ThemeProvider>
     </SafeAreaProvider>
