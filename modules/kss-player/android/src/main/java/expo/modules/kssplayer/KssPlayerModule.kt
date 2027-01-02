@@ -35,6 +35,7 @@ class KssPlayerModule : Module() {
     mode: String,
     song: Int,
     durationMs: Int,
+    loop: Int,
   ): Int
 
   private external fun nativePlayFill(buffer: ShortArray): Int
@@ -42,6 +43,8 @@ class KssPlayerModule : Module() {
   private external fun nativePlayClose()
 
   private external fun nativePlaySetVolume(volume: Float)
+
+  private external fun nativePlaySetLoop(loop: Int)
 
   @Volatile private var liveRunning = false
   @Volatile private var livePaused = false
@@ -104,10 +107,17 @@ class KssPlayerModule : Module() {
     }
   }
 
-  private fun startLive(kssPath: String, mode: String, song: Int, durationMs: Int, volume: Float) {
+  private fun startLive(
+    kssPath: String,
+    mode: String,
+    song: Int,
+    durationMs: Int,
+    volume: Float,
+    loop: Boolean,
+  ) {
     stopLive(false)
     nativePlaySetVolume(volume)
-    val opened = nativePlayOpen(kssPath, mode, song, durationMs)
+    val opened = nativePlayOpen(kssPath, mode, song, durationMs, if (loop) 1 else 0)
     if (opened != 0) throwPlayError(opened)
 
     val minBuf = AudioTrack.getMinBufferSize(
@@ -225,8 +235,8 @@ class KssPlayerModule : Module() {
       }
     }
 
-    AsyncFunction("play") { kssPath: String, mode: String, song: Int, durationMs: Int, volume: Double ->
-      startLive(kssPath, mode, song, durationMs, volume.toFloat())
+    AsyncFunction("play") { kssPath: String, mode: String, song: Int, durationMs: Int, volume: Double, loop: Boolean ->
+      startLive(kssPath, mode, song, durationMs, volume.toFloat(), loop)
       true
     }
 
@@ -254,6 +264,10 @@ class KssPlayerModule : Module() {
 
     Function("setVolume") { volume: Double ->
       nativePlaySetVolume(volume.toFloat())
+    }
+
+    Function("setLoop") { loop: Boolean ->
+      nativePlaySetLoop(if (loop) 1 else 0)
     }
   }
 }

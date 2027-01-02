@@ -28,6 +28,8 @@ class KssPlayerModule extends NativeModule<KssPlayerEvents> {
   stop(): void {}
 
   setVolume(): void {}
+
+  setLoop(): void {}
 }
 
 export default registerWebModule(KssPlayerModule, 'KssPlayerModule');

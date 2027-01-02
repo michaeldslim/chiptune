@@ -22,6 +22,9 @@ static KSSPLAY *g_player = NULL;
 static uint32_t g_played = 0;
 static uint32_t g_max_samples = 0;
 static int g_duration_ms = 0;
+static int g_loop = 0;
+static int g_song = 0;
+static char g_mode[8] = "all";
 static int g_open = 0;
 static float g_volume = 1.0f;
 
@@ -117,15 +120,63 @@ static void close_locked(void) {
   g_played = 0;
   g_max_samples = 0;
   g_duration_ms = 0;
+  g_loop = 0;
+  g_song = 0;
+  memcpy(g_mode, "all", 4);
   g_open = 0;
+}
+
+static uint32_t max_samples_for_ms(int max_ms) {
+  uint32_t samples = (uint32_t)(((uint64_t)KSS_PLAY_SAMPLE_RATE * (uint32_t)max_ms) / 1000);
+  return samples == 0 ? 1 : samples;
+}
+
+static void apply_stop_limits_locked(void) {
+  int max_ms;
+
+  if (!g_player) return;
+  if (g_loop) {
+    /* Looping keeps going through playlist times and detected loops.
+     * Silence still ends jingles that never raise a driver stop. */
+    KSSPLAY_set_silent_limit(g_player, SILENT_LIMIT_MS);
+    g_max_samples = UINT32_MAX;
+    return;
+  }
+  /* Timed playlist tracks keep playing through rests. Untimed tracks still
+   * use silence as a song-end signal. */
+  KSSPLAY_set_silent_limit(g_player, g_duration_ms > 0 ? 0 : SILENT_LIMIT_MS);
+  max_ms = g_duration_ms > 0 ? g_duration_ms : KSS_PLAY_DEFAULT_MAX_MS;
+  g_max_samples = max_samples_for_ms(max_ms);
 }
 
 static int song_should_stop_locked(void) {
   if (!g_player) return 1;
-  if (g_played >= g_max_samples) return 1;
+  if (g_loop) return 0;
   if (KSSPLAY_get_stop_flag(g_player)) return 1;
+  if (g_played >= g_max_samples) return 1;
   if (g_duration_ms <= 0 && KSSPLAY_get_loop_count(g_player) >= 1) return 1;
   return 0;
+}
+
+static int loop_pass_done_locked(void) {
+  if (!g_loop || !g_player) return 0;
+  if (g_duration_ms > 0) {
+    return g_played >= max_samples_for_ms(g_duration_ms);
+  }
+  if (KSSPLAY_get_loop_count(g_player) >= 1) return 1;
+  if (KSSPLAY_get_stop_flag(g_player)) return 1;
+  return g_played >= max_samples_for_ms(KSS_PLAY_DEFAULT_MAX_MS);
+}
+
+static void restart_song_locked(void) {
+  if (!g_player) return;
+  KSSPLAY_reset(g_player, (uint32_t)g_song, 0);
+  apply_mix_mode(g_player, g_mode);
+  KSSPLAY_set_device_quality(g_player, KSS_DEVICE_PSG, 1);
+  KSSPLAY_set_device_quality(g_player, KSS_DEVICE_SCC, 1);
+  KSSPLAY_set_device_quality(g_player, KSS_DEVICE_OPLL, 1);
+  apply_stop_limits_locked();
+  g_played = 0;
 }
 
 static void apply_volume(int16_t *out, int samples) {
@@ -140,13 +191,12 @@ static void apply_volume(int16_t *out, int samples) {
   }
 }
 
-int kss_play_open(const char *kss_path, const char *mode, int song, int duration_ms) {
+int kss_play_open(const char *kss_path, const char *mode, int song, int duration_ms, int loop) {
   const char *in_path = strip_file_uri(kss_path);
   uint32_t size = 0;
   uint8_t *bytes;
   KSS *kss = NULL;
   KSSPLAY *player = NULL;
-  int max_ms;
   int result = KSS_RENDER_FAILED;
 
   if (!in_path) return KSS_RENDER_IO;
@@ -179,11 +229,6 @@ int kss_play_open(const char *kss_path, const char *mode, int song, int duration
   KSSPLAY_set_device_quality(player, KSS_DEVICE_PSG, 1);
   KSSPLAY_set_device_quality(player, KSS_DEVICE_SCC, 1);
   KSSPLAY_set_device_quality(player, KSS_DEVICE_OPLL, 1);
-  /* Timed playlist tracks keep playing through rests. Untimed tracks still
-   * use silence as a song-end signal. */
-  KSSPLAY_set_silent_limit(player, duration_ms > 0 ? 0 : SILENT_LIMIT_MS);
-
-  max_ms = duration_ms > 0 ? duration_ms : KSS_PLAY_DEFAULT_MAX_MS;
 
   pthread_mutex_lock(&g_lock);
   close_locked();
@@ -191,8 +236,16 @@ int kss_play_open(const char *kss_path, const char *mode, int song, int duration
   g_player = player;
   g_played = 0;
   g_duration_ms = duration_ms > 0 ? duration_ms : 0;
-  g_max_samples = (uint32_t)(((uint64_t)KSS_PLAY_SAMPLE_RATE * (uint32_t)max_ms) / 1000);
-  if (g_max_samples == 0) g_max_samples = 1;
+  g_loop = loop ? 1 : 0;
+  g_song = song;
+  if (mode && strcmp(mode, "psg") == 0) {
+    memcpy(g_mode, "psg", 4);
+  } else if (mode && strcmp(mode, "scc") == 0) {
+    memcpy(g_mode, "scc", 4);
+  } else {
+    memcpy(g_mode, "all", 4);
+  }
+  apply_stop_limits_locked();
   g_open = 1;
   result = KSS_RENDER_OK;
   pthread_mutex_unlock(&g_lock);
@@ -214,10 +267,20 @@ int kss_play_fill(int16_t *out, int samples) {
     int count = samples - written;
     uint32_t remain;
     if (count > FILL_CHUNK) count = FILL_CHUNK;
+    if (g_loop && loop_pass_done_locked()) restart_song_locked();
     if (song_should_stop_locked()) break;
-    remain = g_max_samples - g_played;
-    if ((uint32_t)count > remain) count = (int)remain;
-    if (count <= 0) break;
+    if (!g_loop) {
+      remain = g_max_samples - g_played;
+      if ((uint32_t)count > remain) count = (int)remain;
+      if (count <= 0) break;
+    } else if (g_duration_ms > 0) {
+      remain = max_samples_for_ms(g_duration_ms) - g_played;
+      if ((uint32_t)count > remain) count = (int)remain;
+      if (count <= 0) {
+        restart_song_locked();
+        continue;
+      }
+    }
     KSSPLAY_calc(g_player, out + written, (uint32_t)count);
     apply_volume(out + written, count);
     g_played += (uint32_t)count;
@@ -245,6 +308,16 @@ void kss_play_set_volume(float volume) {
   if (volume > 1.0f) volume = 1.0f;
   pthread_mutex_lock(&g_lock);
   g_volume = volume;
+  pthread_mutex_unlock(&g_lock);
+}
+
+void kss_play_set_loop(int loop) {
+  pthread_mutex_lock(&g_lock);
+  g_loop = loop ? 1 : 0;
+  apply_stop_limits_locked();
+  if (g_open && song_should_stop_locked()) {
+    g_open = 0;
+  }
   pthread_mutex_unlock(&g_lock);
 }
 

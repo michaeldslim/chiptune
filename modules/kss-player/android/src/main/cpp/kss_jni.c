@@ -76,7 +76,8 @@ Java_expo_modules_kssplayer_KssPlayerModule_nativePlayOpen(
     jstring kss_path,
     jstring mode,
     jint song,
-    jint duration_ms) {
+    jint duration_ms,
+    jint loop) {
   const char *kss;
   const char *mix;
   int result;
@@ -90,7 +91,7 @@ Java_expo_modules_kssplayer_KssPlayerModule_nativePlayOpen(
     if (mix) (*env)->ReleaseStringUTFChars(env, mode, mix);
     return KSS_RENDER_IO;
   }
-  result = kss_play_open(kss, mix, song, duration_ms);
+  result = kss_play_open(kss, mix, song, duration_ms, loop);
   (*env)->ReleaseStringUTFChars(env, kss_path, kss);
   (*env)->ReleaseStringUTFChars(env, mode, mix);
   return result;
@@ -130,4 +131,14 @@ Java_expo_modules_kssplayer_KssPlayerModule_nativePlaySetVolume(
   (void)env;
   (void)thiz;
   kss_play_set_volume(volume);
+}
+
+JNIEXPORT void JNICALL
+Java_expo_modules_kssplayer_KssPlayerModule_nativePlaySetLoop(
+    JNIEnv *env,
+    jobject thiz,
+    jint loop) {
+  (void)env;
+  (void)thiz;
+  kss_play_set_loop(loop);
 }
