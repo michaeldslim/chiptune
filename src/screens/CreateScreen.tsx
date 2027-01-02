@@ -53,6 +53,7 @@ import {
   removeKssTrack,
   type KssTrack,
 } from '../kss/kssLibrary';
+import { useKssCardSetting } from '../preferences/KssCardProvider';
 import { CHIP_PRESETS } from '../presets/chiptunePresets';
 import { useTheme } from '../theme/ThemeProvider';
 import type { ThemeColors } from '../theme/themes';
@@ -72,6 +73,7 @@ type StatusMessage = {
 
 export function CreateScreen() {
   const { t } = useI18n();
+  const { showKssCard, registerKssCardHideHandler } = useKssCardSetting();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [mode, setMode] = useState<InputMode>('hum');
@@ -215,6 +217,13 @@ export function CreateScreen() {
     setPlayingKss(null);
     showStatus('status.previewStopped');
   }, [player, showStatus]);
+
+  const onKssCardHidden = useCallback(() => {
+    stopKssLive();
+    setPlayingKss(null);
+  }, []);
+
+  useEffect(() => registerKssCardHideHandler(onKssCardHidden), [registerKssCardHideHandler, onKssCardHidden]);
 
   const cacheKey = (
     notes: NoteEvent[],
@@ -609,21 +618,23 @@ export function CreateScreen() {
 
       {modeTabs}
       <PresetPicker value={preset} onChange={onPresetPress} disabled={busy || isCapturing} />
-      <KssPlayerCard
-        tracks={kssTracks}
-        playing={playingKss}
-        busy={busy || isCapturing}
-        status={statusText}
-        volume={kssVolume}
-        loop={kssLoop}
-        songsById={kssSongsById}
-        onAdd={() => void addKssFiles()}
-        onPlay={(id, mode, song) => void playKss(id, mode, song)}
-        onRemove={(id) => void deleteKssTrack(id)}
-        onVolumeChange={onKssVolumeChange}
-        onLoopChange={onKssLoopChange}
-        onNeedSongs={loadKssSongs}
-      />
+      {showKssCard ? (
+        <KssPlayerCard
+          tracks={kssTracks}
+          playing={playingKss}
+          busy={busy || isCapturing}
+          status={statusText}
+          volume={kssVolume}
+          loop={kssLoop}
+          songsById={kssSongsById}
+          onAdd={() => void addKssFiles()}
+          onPlay={(id, mode, song) => void playKss(id, mode, song)}
+          onRemove={(id) => void deleteKssTrack(id)}
+          onVolumeChange={onKssVolumeChange}
+          onLoopChange={onKssLoopChange}
+          onNeedSongs={loadKssSongs}
+        />
+      ) : null}
 
       <View style={styles.ctrlRow}>
         <Text style={styles.ctrlLabel}>

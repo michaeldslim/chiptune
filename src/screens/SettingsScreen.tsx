@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../i18n/I18nProvider';
 import type { LanguagePreference } from '../i18n/resolveLocale';
 import type { TranslationKey } from '../i18n/locales/ko';
+import { useKssCardSetting } from '../preferences/KssCardProvider';
 import { useTheme } from '../theme/ThemeProvider';
 import { THEMES, type ThemeColors, type ThemeId } from '../theme/themes';
 import { useThemedStyles } from '../theme/useThemedStyles';
@@ -99,6 +100,7 @@ export function SettingsScreen({ onClose }: Props) {
   const insets = useSafeAreaInsets();
   const { t, languagePreference, setLanguagePreference } = useI18n();
   const { themeId, setThemeId } = useTheme();
+  const { showKssCard, setShowKssCard } = useKssCardSetting();
   const styles = useThemedStyles(createStyles);
   const version = Constants.expoConfig?.version ?? '1.5.0';
 
@@ -143,6 +145,24 @@ export function SettingsScreen({ onClose }: Props) {
               fill
             />
           ))}
+        </View>
+
+        <Text style={styles.sectionLabel}>{t('settings.kssCard')}</Text>
+        <View style={styles.chipRowFill}>
+          <SettingChip
+            label={t('settings.kssCardShow')}
+            active={showKssCard}
+            onPress={() => setShowKssCard(true)}
+            styles={styles}
+            fill
+          />
+          <SettingChip
+            label={t('settings.kssCardHide')}
+            active={!showKssCard}
+            onPress={() => setShowKssCard(false)}
+            styles={styles}
+            fill
+          />
         </View>
 
         <Text style={styles.sectionLabel}>{t('settings.about')}</Text>
